@@ -1,0 +1,22 @@
+ offers a variety of powerful features, including:
+
+AI Voice Chatbot: Talk to Grok using your voice for hands-free, natural spoken conversations 
+Natural Language Understanding: Handles text and voice queries for accurate, context-aware responses.
+Real-Time Search and Information Retrieval: Searches public X posts (formerly Twitter) and the web in real-time for up-to-date information.
+Creative Writing and Content Generation: Assists with writing stories, articles, or other creative content.
+AI Image Generation and Editing: Create and edit images from text descriptions using Grok Imagine.
+AI Video Generation: Generate short videos from text or image prompts directly in chat.
+Image and Video Understanding: Upload images or videos for analysis, descriptions, and insights.
+Coding Assistance: Helps write, debug, and explain code.
+Document Analysis: Upload documents for summarization, analysis, or extraction of key information.
+Personas and Customization: Choose fun personas (e.g., witty, unhinged, or role-playing like a wizard) to customize Grok's tone and style.
+Native Tool Use: Integrates tools like code interpreters and internet access to query missing context and adjust responses dynamically.
+Multilingual Capabilities: Supports multiple languages with high precision.
+Private Chat Mode: Activate for conversations that aren't saved long-term, ensuring privacy for sensitive discussions.
+Conversation History: View and manage past chats for continuity.
+Grok stands out for its real-time capabilities, reasoning agents, and focus on being a "trusted assistant for deep work."
+Grok is powered by advanced models , each with unique strengths:
+
+Grok 4: The most intelligent model in the world, featuring native tool use, real-time search integration, and superior reasoning.
+Grok 4 Heavy: The most powerful version of Grok 4, offering enhanced performance and higher rate limits. Accessible through the SuperGrok Heavy subscription tier.
+Grok 3: Fast model that combines reasoning with extensive pretraining knowledge. It includes code interpreters, internet access, and the ability to dynamically adjust approaches for complex tasks.
