@@ -14,16 +14,6 @@ const pgPool = new pg.Pool({
   connectionString: process.env.DATABASE_URL,
 });
 
-pgPool.query(`
-  CREATE TABLE IF NOT EXISTS "user_sessions" (
-    "sid" varchar NOT NULL COLLATE "default",
-    "sess" json NOT NULL,
-    "expire" timestamp(6) NOT NULL,
-    CONSTRAINT "user_sessions_pkey" PRIMARY KEY ("sid") NOT DEFERRABLE INITIALLY IMMEDIATE
-  ) WITH (OIDS=FALSE);
-  CREATE INDEX IF NOT EXISTS "IDX_user_sessions_expire" ON "user_sessions" ("expire");
-`).catch((err) => logger.warn({ err }, "Session table setup warning (may already exist)"));
-
 const app: Express = express();
 
 app.use(
@@ -74,7 +64,7 @@ app.use(
     store: new PgSession({
       pool: pgPool,
       tableName: "user_sessions",
-      createTableIfMissing: false,
+      createTableIfMissing: true,
     }),
     secret: process.env.SESSION_SECRET ?? (() => {
       const s = require("crypto").randomBytes(32).toString("hex");
