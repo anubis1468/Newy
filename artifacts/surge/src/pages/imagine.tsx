@@ -25,6 +25,7 @@ export function ImaginePage() {
   const [style, setStyle] = useState<"vivid"|"natural"|"anime">("vivid");
   const [videoRatio, setVideoRatio] = useState("16:9");
   const [videoDuration, setVideoDuration] = useState<"3s"|"5s"|"10s">("5s");
+  const [videoQuality, setVideoQuality] = useState<"480p"|"720p"|"1080p">("720p");
   const [lastPrompt, setLastPrompt] = useState("");
 
   const discoverImages = Array.from({ length: 12 }).map((_, i) => 
@@ -43,9 +44,10 @@ export function ImaginePage() {
 
     if (mode === "video") {
       const encodedPrompt = encodeURIComponent(currentPrompt);
-      let vWidth = 1024, vHeight = 576;
-      if (videoRatio === "9:16") { vWidth = 576; vHeight = 1024; }
-      if (videoRatio === "1:1") { vWidth = 1024; vHeight = 1024; }
+      const qualityScale = videoQuality === "480p" ? 0.5 : videoQuality === "1080p" ? 1.5 : 1;
+      let vWidth = Math.round(1280 * qualityScale), vHeight = Math.round(720 * qualityScale);
+      if (videoRatio === "9:16") { vWidth = Math.round(720 * qualityScale); vHeight = Math.round(1280 * qualityScale); }
+      if (videoRatio === "1:1") { vWidth = Math.round(720 * qualityScale); vHeight = Math.round(720 * qualityScale); }
       const pollinationsVideoUrl = `https://image.pollinations.ai/prompt/${encodedPrompt}?width=${vWidth}&height=${vHeight}&seed=${Math.floor(Math.random() * 10000)}&nologo=true`;
       try {
         const res = await fetch(`/api/imagine/video?prompt=${encodedPrompt}&ratio=${videoRatio}&duration=${videoDuration}`);
@@ -188,6 +190,12 @@ export function ImaginePage() {
                     <div className="flex gap-1">
                       {(['3s', '5s', '10s'] as const).map(d => (
                         <button key={d} onClick={() => setVideoDuration(d)} className={cn("px-2 py-1 rounded-md text-xs font-medium border transition-colors", videoDuration === d ? "bg-primary/10 border-primary text-primary" : "border-border text-muted-foreground hover:bg-accent")}>{d}</button>
+                      ))}
+                    </div>
+                    <div className="w-px h-4 bg-border/50" />
+                    <div className="flex gap-1">
+                      {(['480p', '720p', '1080p'] as const).map(q => (
+                        <button key={q} onClick={() => setVideoQuality(q)} className={cn("px-2 py-1 rounded-md text-xs font-medium border transition-colors", videoQuality === q ? "bg-primary/10 border-primary text-primary" : "border-border text-muted-foreground hover:bg-accent")}>{q}</button>
                       ))}
                     </div>
                   </>

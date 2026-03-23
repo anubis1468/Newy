@@ -115,8 +115,22 @@ function AppLayoutInner({ children }: { children: ReactNode }) {
             </Link>
           ))}
 
+          {isSidebarOpen && (
+            <div className="mt-6 mb-2">
+              <h4 className="px-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">Projects</h4>
+              <button
+                onClick={() => setIsSettingsOpen(true)}
+                className="flex items-center w-full px-3 py-2 rounded-lg text-sm text-muted-foreground hover:bg-accent/50 hover:text-foreground transition-colors gap-3"
+              >
+                <Folder className="w-4 h-4 shrink-0 opacity-50" />
+                <span className="truncate">New Project</span>
+                <Plus className="w-3.5 h-3.5 ml-auto opacity-50" />
+              </button>
+            </div>
+          )}
+
           {isSidebarOpen && conversations && conversations.length > 0 && (
-            <div className="mt-8 mb-4">
+            <div className="mt-4 mb-4">
               <h4 className="px-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">Recent</h4>
               <div className="space-y-0.5">
                 {conversations.slice(0, 10).map((conv: Conversation) => (

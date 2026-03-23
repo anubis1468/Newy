@@ -2,9 +2,10 @@ import { useState, useRef, useEffect } from "react";
 import { Link, useParams, useNavigate } from "react-router-dom";
 import { AppLayout } from "@/components/layout";
 import { useGetConversation, useCreateConversation, Message, getGetConversationQueryKey } from "@workspace/api-client-react";
+import { useAuth } from "@/hooks/use-auth";
 import { useChatStream } from "@/hooks/use-chat-stream";
 import { useAppContext } from "@/hooks/use-app-context";
-import { Paperclip, Mic, ArrowUp, X, Sparkles, Code, PenTool, Search as SearchIcon, FileText, Loader2, Lock, ChevronDown } from "lucide-react";
+import { Paperclip, Mic, ArrowUp, X, Sparkles, Code, PenTool, Search as SearchIcon, FileText, Loader2, Lock } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { cn } from "@/lib/utils";
@@ -24,6 +25,8 @@ export function ChatPage() {
 
   const [input, setInput] = useState("");
   const { model, setModel, isPrivate, setIsPrivate } = useAppContext();
+  const { user } = useAuth();
+  const [showUpgradeHint, setShowUpgradeHint] = useState(false);
   const [attachment, setAttachment] = useState<UploadedFile | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -209,6 +212,18 @@ export function ChatPage() {
           )}
         </div>
 
+        {/* Upgrade hint */}
+        {showUpgradeHint && (
+          <div className="absolute bottom-[120px] left-0 right-0 px-4 flex justify-center z-10">
+            <div className="flex items-center gap-3 bg-primary/10 border border-primary/30 text-primary rounded-2xl px-4 py-2.5 text-sm shadow-lg max-w-md">
+              <Lock className="w-4 h-4 shrink-0" />
+              <span>Expert &amp; Deep Think require <strong>SuperSurge</strong>.</span>
+              <Link to="/settings" onClick={() => setShowUpgradeHint(false)} className="underline font-semibold whitespace-nowrap hover:opacity-80">Upgrade</Link>
+              <button onClick={() => setShowUpgradeHint(false)} className="ml-auto shrink-0 hover:opacity-70"><X className="w-4 h-4" /></button>
+            </div>
+          </div>
+        )}
+
         {/* Floating Input Bar */}
         <div className="absolute bottom-6 left-0 right-0 px-4 flex justify-center pointer-events-none">
           <div className="w-full max-w-3xl bg-card border border-border/60 rounded-[2rem] shadow-2xl p-2 pointer-events-auto flex flex-col focus-within:border-primary/50 focus-within:ring-4 focus-within:ring-primary/10 transition-all duration-300">
@@ -264,19 +279,40 @@ export function ChatPage() {
                   <Mic className="w-5 h-5" />
                 </Link>
                 {/* Model selector */}
-                <div className="relative">
-                  <select
-                    value={model}
-                    onChange={(e) => setModel(e.target.value as typeof model)}
-                    className="appearance-none text-xs font-medium pl-2.5 pr-6 py-1.5 rounded-full border border-border bg-background text-muted-foreground hover:text-foreground hover:bg-accent transition-colors cursor-pointer outline-none"
-                  >
-                    <option value="auto">Auto</option>
-                    <option value="fast">Fast</option>
-                    <option value="expert">Expert</option>
-                    <option value="heavy">Deep Think</option>
-                  </select>
-                  <ChevronDown className="absolute right-1.5 top-1/2 -translate-y-1/2 w-3 h-3 text-muted-foreground pointer-events-none" />
-                </div>
+                {(() => {
+                  const isFreePlan = !user || user.plan === "free";
+                  const models = [
+                    { value: "auto", label: "Auto", paid: false },
+                    { value: "fast", label: "Fast", paid: false },
+                    { value: "expert", label: "Expert", paid: true },
+                    { value: "heavy", label: "Deep Think", paid: true },
+                  ] as const;
+                  return (
+                    <div className="flex items-center gap-0.5 bg-background border border-border rounded-full p-0.5">
+                      {models.map((m) => {
+                        const locked = m.paid && isFreePlan;
+                        return (
+                          <button
+                            key={m.value}
+                            type="button"
+                            onClick={() => locked ? setShowUpgradeHint(true) : setModel(m.value)}
+                            title={locked ? "Upgrade to SuperSurge to use this model" : m.label}
+                            className={cn(
+                              "flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium transition-colors",
+                              model === m.value && !locked
+                                ? "bg-primary text-primary-foreground"
+                                : "text-muted-foreground hover:text-foreground hover:bg-accent",
+                              locked && "opacity-60"
+                            )}
+                          >
+                            {locked && <Lock className="w-2.5 h-2.5" />}
+                            {m.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  );
+                })()}
                 {/* Private mode toggle */}
                 <button
                   type="button"
