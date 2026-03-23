@@ -66,7 +66,7 @@ router.post("/billing/create-checkout", async (req, res): Promise<void> => {
   }
 });
 
-router.post("/billing/portal", async (req, res): Promise<void> => {
+router.get("/billing/portal", async (req, res): Promise<void> => {
   if (!req.isAuthenticated() || !req.user) {
     res.status(401).json({ error: "Not authenticated" });
     return;

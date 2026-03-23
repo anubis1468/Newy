@@ -1,5 +1,6 @@
 import { createContext, useContext, ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   useGetMe,
   getGetMeQueryKey,
@@ -27,6 +28,7 @@ const AuthContext = createContext<AuthContextType | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const { toast } = useToast();
+  const queryClient = useQueryClient();
 
   const { data: user, isLoading, refetch } = useGetMe({
     query: {
@@ -71,7 +73,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logoutMutation = useLogout({
     mutation: {
       onSuccess: () => {
-        refetch();
+        queryClient.setQueryData(getGetMeQueryKey(), null);
+        queryClient.removeQueries({ queryKey: getGetMeQueryKey() });
         navigate("/login");
       }
     }

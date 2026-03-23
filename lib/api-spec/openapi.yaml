@@ -467,10 +467,10 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
 
   /billing/portal:
-    post:
-      operationId: createBillingPortal
+    get:
+      operationId: getBillingPortal
       tags: [billing]
-      summary: Create Stripe billing portal session
+      summary: Get Stripe billing portal session URL
       responses:
         "200":
           description: Portal URL

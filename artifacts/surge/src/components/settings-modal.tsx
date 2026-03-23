@@ -6,7 +6,7 @@ import {
   ExternalLink, Trash2, Download, Check
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useCreateCheckout, useCreateBillingPortal, useUpdatePersona, useDeleteAllConversations } from "@workspace/api-client-react";
+import { useCreateCheckout, useUpdatePersona, useDeleteAllConversations } from "@workspace/api-client-react";
 import { useToast } from "@/components/ui/use-toast";
 
 interface SettingsModalProps {
@@ -36,7 +36,7 @@ export function SettingsModal({ open, onOpenChange }: SettingsModalProps) {
   const { toast } = useToast();
 
   const checkoutMutation = useCreateCheckout();
-  const portalMutation = useCreateBillingPortal();
+  const [portalLoading, setPortalLoading] = useState(false);
   const personaMutation = useUpdatePersona();
   const deleteAllMutation = useDeleteAllConversations();
 
@@ -78,11 +78,16 @@ export function SettingsModal({ open, onOpenChange }: SettingsModalProps) {
   }, [theme]);
 
   const handleManageBilling = async () => {
+    setPortalLoading(true);
     try {
-      const res = await portalMutation.mutateAsync();
-      window.location.href = res.url;
+      const res = await fetch(`${import.meta.env.BASE_URL}api/billing/portal`, { credentials: "include" });
+      if (!res.ok) throw new Error();
+      const data = await res.json() as { url: string };
+      window.location.href = data.url;
     } catch {
       toast({ title: "Error", description: "Could not open billing portal. Configure Stripe to enable billing.", variant: "destructive" });
+    } finally {
+      setPortalLoading(false);
     }
   };
 
@@ -167,8 +172,8 @@ export function SettingsModal({ open, onOpenChange }: SettingsModalProps) {
                         Upgrade to SuperSurge
                       </button>
                     ) : (
-                      <button onClick={handleManageBilling} className="px-5 py-2.5 bg-accent hover:bg-accent/80 rounded-xl font-medium transition-colors flex items-center gap-2">
-                        Manage Billing <ExternalLink className="w-4 h-4" />
+                      <button onClick={handleManageBilling} disabled={portalLoading} className="px-5 py-2.5 bg-accent hover:bg-accent/80 rounded-xl font-medium transition-colors flex items-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed">
+                        {portalLoading ? "Loading..." : "Manage Billing"} <ExternalLink className="w-4 h-4" />
                       </button>
                     )}
                   </div>
