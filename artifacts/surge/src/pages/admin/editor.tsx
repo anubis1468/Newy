@@ -21,6 +21,7 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { nanoid } from "nanoid";
+import { PageRenderer } from "@/components/page-renderer";
 
 const COMPONENT_LIBRARY = [
   { type: "Hero", label: "Hero", icon: "🦸", description: "Full-width hero with headline and CTA", category: "Layout" },
@@ -1021,19 +1022,30 @@ export function PageEditor() {
             </div>
 
             {previewMode ? (
-              <div className="flex-1 flex flex-col overflow-hidden bg-zinc-950">
+              <div className={cn(
+                "flex-1 overflow-y-auto",
+                previewTheme === "dark" ? "bg-zinc-950" : "bg-white"
+              )}>
                 <div className={cn(
-                  "flex-1 mx-auto w-full transition-all duration-300 flex flex-col",
+                  "mx-auto transition-all duration-300",
                   deviceMode === "desktop" ? "max-w-full" : deviceMode === "tablet" ? "max-w-2xl" : "max-w-sm"
                 )}>
-                  <iframe
-                    key={previewKey}
-                    src={previewUrl}
-                    title="Page Preview"
-                    className="flex-1 w-full border-0 bg-black"
-                    style={{ minHeight: "100%" }}
-                    sandbox="allow-scripts allow-same-origin allow-forms"
-                  />
+                  {components.length === 0 ? (
+                    <div className="flex flex-col items-center justify-center min-h-[60vh] text-center text-zinc-600 py-20">
+                      <div className="text-5xl mb-4">📄</div>
+                      <div className="text-sm font-medium text-zinc-500">No sections yet</div>
+                      <div className="text-xs mt-1">Exit preview and add components from the library</div>
+                    </div>
+                  ) : (
+                    <PageRenderer
+                      components={components.map((c) => ({
+                        id: c.id,
+                        componentType: c.componentType,
+                        sortOrder: c.sortOrder,
+                        propsJson: c.propsJson as Record<string, unknown>,
+                      }))}
+                    />
+                  )}
                 </div>
               </div>
             ) : (

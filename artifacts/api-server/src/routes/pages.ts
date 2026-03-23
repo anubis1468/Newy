@@ -11,7 +11,7 @@ import { desc } from "drizzle-orm";
 const router: IRouter = Router();
 
 router.get("/pages/:slug", async (req, res): Promise<void> => {
-  const { slug } = req.params;
+  const slug = req.params.slug.replace(/^\/+/, "");
   const [page] = await db.select().from(pagesTable).where(eq(pagesTable.slug, slug));
   if (!page) {
     res.status(404).json({ error: "Page not found" });

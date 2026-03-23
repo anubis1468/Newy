@@ -47,12 +47,19 @@ router.get("/admin/stats", isAdmin, async (_req, res): Promise<void> => {
 
     const [totalMessages] = await db.select({ count: count() }).from(messagesTable);
 
+    const subscriberCount = Number(subscribers?.count ?? 0);
+    const pricePerMonth = 20;
+    const estimatedMrr = subscriberCount * pricePerMonth;
+    const estimatedArr = estimatedMrr * 12;
+
     res.json({
       totalUsers: totalUsers?.count ?? 0,
-      subscribers: subscribers?.count ?? 0,
+      subscribers: subscriberCount,
       conversationsToday: convsToday?.count ?? 0,
       tasksRun: tasksRun?.count ?? 0,
       totalMessages: totalMessages?.count ?? 0,
+      estimatedMrr,
+      estimatedArr,
       systemHealth: { api: "ok", db: "ok" },
     });
   } catch (err) {
@@ -156,8 +163,10 @@ router.post("/admin/users/:id/ban", isSuperAdmin, async (req, res): Promise<void
 
 router.post("/admin/pages", canEdit, async (req, res): Promise<void> => {
   const user = req.user as User;
-  const { slug, title, description } = req.body;
-  if (!slug || !title) { res.status(400).json({ error: "slug and title are required" }); return; }
+  const { slug: rawSlug, title, description } = req.body;
+  if (!rawSlug || !title) { res.status(400).json({ error: "slug and title are required" }); return; }
+  const slug = String(rawSlug).replace(/^\/+/, "").replace(/\/+$/, "").toLowerCase().replace(/\s+/g, "-");
+  if (!slug) { res.status(400).json({ error: "slug must not be empty after normalization" }); return; }
   const [existing] = await db.select().from(pagesTable).where(eq(pagesTable.slug, slug));
   if (existing) { res.status(409).json({ error: "Page with this slug already exists" }); return; }
   const [page] = await db.insert(pagesTable).values({ slug, title, description: description ?? "" }).returning();

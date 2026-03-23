@@ -22,7 +22,7 @@ export function AdminPages() {
       toast({ description: "Slug and title are required", variant: "destructive" });
       return;
     }
-    const normalizedSlug = slug.startsWith("/") ? slug : `/${slug}`;
+    const normalizedSlug = slug.replace(/^\/+/, "").replace(/\/+$/, "").toLowerCase().replace(/\s+/g, "-");
     setCreating(true);
     try {
       const res = await fetch("/api/admin/pages", {

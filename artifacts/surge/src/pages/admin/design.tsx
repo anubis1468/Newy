@@ -74,9 +74,14 @@ export function AdminDesign() {
     setDirty(false);
   };
 
-  const handleReset = () => {
+  const handleDiscardChanges = () => {
     setLocal({ ...DEFAULTS, ...(settings ?? {}) });
     setDirty(false);
+  };
+
+  const handleResetToDefaults = () => {
+    setLocal({ ...DEFAULTS });
+    setDirty(true);
   };
 
   return (
@@ -88,12 +93,19 @@ export function AdminDesign() {
             <p className="text-zinc-400 text-sm mt-1">Global visual settings for the entire platform</p>
           </div>
           <div className="flex gap-2">
+            <button
+              onClick={handleResetToDefaults}
+              className="flex items-center gap-2 px-3 py-2 text-sm text-zinc-500 hover:text-zinc-200 hover:bg-zinc-800 rounded-lg transition-colors"
+              title="Reset all values to factory defaults"
+            >
+              <RotateCcw className="w-4 h-4" /> Reset to Defaults
+            </button>
             {dirty && (
               <button
-                onClick={handleReset}
+                onClick={handleDiscardChanges}
                 className="flex items-center gap-2 px-3 py-2 text-sm text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800 rounded-lg transition-colors"
               >
-                <RotateCcw className="w-4 h-4" /> Reset
+                <RotateCcw className="w-4 h-4" /> Discard Changes
               </button>
             )}
             <button

@@ -1,5 +1,5 @@
 import { useAdminStats } from "@/hooks/use-admin";
-import { Users, MessageSquare, CalendarClock, TrendingUp, Zap, Activity } from "lucide-react";
+import { Users, MessageSquare, CalendarClock, TrendingUp, Zap, Activity, DollarSign } from "lucide-react";
 import { AdminLayout } from "./layout";
 
 function StatCard({ icon: Icon, label, value, sub, color = "violet" }: {
@@ -48,11 +48,13 @@ export function AdminDashboard() {
             ))}
           </div>
         ) : (
-          <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             <StatCard icon={Users} label="Total Users" value={stats?.totalUsers ?? 0} color="violet" />
             <StatCard icon={Zap} label="Subscribers" value={stats?.subscribers ?? 0} sub="SuperSurge plan" color="amber" />
+            <StatCard icon={DollarSign} label="Est. MRR" value={`$${Number(stats?.estimatedMrr ?? 0).toLocaleString()}`} sub="$20/mo per subscriber" color="green" />
+            <StatCard icon={TrendingUp} label="Est. ARR" value={`$${Number(stats?.estimatedArr ?? 0).toLocaleString()}`} sub="Annualized revenue" color="green" />
             <StatCard icon={MessageSquare} label="Conversations Today" value={stats?.conversationsToday ?? 0} color="blue" />
-            <StatCard icon={CalendarClock} label="Scheduled Tasks" value={stats?.tasksRun ?? 0} color="green" />
+            <StatCard icon={CalendarClock} label="Scheduled Tasks" value={stats?.tasksRun ?? 0} color="violet" />
             <StatCard icon={TrendingUp} label="Total Messages" value={stats?.totalMessages ?? 0} color="pink" />
             <StatCard icon={Activity} label="System Health" value={stats?.systemHealth?.api === "ok" ? "Healthy" : "Issue"} color="green" />
           </div>
