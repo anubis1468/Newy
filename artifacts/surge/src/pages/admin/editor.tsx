@@ -978,6 +978,7 @@ export function PageEditor() {
     if (!iframeRef.current?.contentWindow) return;
     iframeRef.current.contentWindow.postMessage({
       type: "PREVIEW_UPDATE",
+      theme: previewTheme,
       components: components.map((c) => ({
         id: c.id,
         componentType: c.componentType,
@@ -985,7 +986,7 @@ export function PageEditor() {
         propsJson: c.propsJson,
       })),
     }, "*");
-  }, [components]);
+  }, [components, previewTheme]);
 
   useEffect(() => {
     sendPreviewUpdate();
@@ -1080,15 +1081,15 @@ export function PageEditor() {
       // Check required text fields per component type
       const REQUIRED_FIELDS: Record<string, string[]> = {
         Hero: ["headline"],
-        Features: ["headline"],
+        Features: ["title"],
         CTA: ["headline", "ctaText"],
-        Pricing: ["headline"],
-        Testimonials: ["headline"],
+        Pricing: ["title"],
+        Testimonials: ["title"],
         Stats: [],
         Footer: [],
         Navbar: [],
-        BlogPosts: ["headline"],
-        Team: ["headline"],
+        BlogPosts: ["title"],
+        Team: ["title"],
         ImageGrid: [],
       };
       // Image fields that should have non-empty URLs
@@ -1438,11 +1439,16 @@ export function PageEditor() {
                     </button>
                   </div>
                   <div className="max-h-48 overflow-y-auto">
-                    {versions?.map((v: { id: number; status: string; createdAt: string }, i: number) => (
+                    {versions?.map((v: { id: number; status: string; createdAt: string; publisherName?: string | null; publisherEmail?: string | null }, i: number) => (
                       <div key={v.id} className="flex items-center justify-between px-4 py-2.5 border-b border-zinc-800/50 hover:bg-zinc-800/30 transition-colors">
                         <div>
                           <div className="text-xs text-zinc-300">v{versions.length - i}</div>
                           <div className="text-[10px] text-zinc-500">{new Date(v.createdAt).toLocaleString()}</div>
+                          {(v.publisherName ?? v.publisherEmail) && (
+                            <div className="text-[10px] text-zinc-600 truncate max-w-[110px]">
+                              {v.publisherName ?? v.publisherEmail}
+                            </div>
+                          )}
                         </div>
                         <div className="flex items-center gap-2">
                           <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${

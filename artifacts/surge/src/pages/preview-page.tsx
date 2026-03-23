@@ -10,7 +10,21 @@ export function PreviewPage() {
   const pageId = parseInt(id ?? "0");
   const { data, isLoading, isError } = useAdminPage(pageId);
   const [liveComponents, setLiveComponents] = useState<PageComponent[] | null>(null);
+  const [previewTheme, setPreviewTheme] = useState<"dark" | "light">("dark");
   const isEmbed = searchParams.get("embed") === "1";
+
+  useEffect(() => {
+    const root = document.documentElement;
+    if (previewTheme === "dark") {
+      root.classList.add("dark");
+      root.style.colorScheme = "dark";
+      document.body.style.backgroundColor = "#09090b";
+    } else {
+      root.classList.remove("dark");
+      root.style.colorScheme = "light";
+      document.body.style.backgroundColor = "#ffffff";
+    }
+  }, [previewTheme]);
 
   useEffect(() => {
     if (!isEmbed) return;
@@ -21,6 +35,9 @@ export function PreviewPage() {
         Array.isArray(event.data.components)
       ) {
         setLiveComponents(event.data.components as PageComponent[]);
+        if (event.data.theme === "light" || event.data.theme === "dark") {
+          setPreviewTheme(event.data.theme as "dark" | "light");
+        }
       }
     };
     window.addEventListener("message", handler);

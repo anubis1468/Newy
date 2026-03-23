@@ -223,7 +223,19 @@ router.get("/admin/pages/:id", canEdit, async (req, res): Promise<void> => {
 
 router.get("/admin/pages/:id/versions", canEdit, async (req, res): Promise<void> => {
   const pageId = parseInt(String(req.params.id));
-  const versions = await db.select().from(pageVersionsTable)
+  const versions = await db
+    .select({
+      id: pageVersionsTable.id,
+      pageId: pageVersionsTable.pageId,
+      status: pageVersionsTable.status,
+      createdAt: pageVersionsTable.createdAt,
+      publishAt: pageVersionsTable.publishAt,
+      publishedBy: pageVersionsTable.publishedBy,
+      publisherName: usersTable.displayName,
+      publisherEmail: usersTable.email,
+    })
+    .from(pageVersionsTable)
+    .leftJoin(usersTable, eq(pageVersionsTable.publishedBy, usersTable.id))
     .where(eq(pageVersionsTable.pageId, pageId))
     .orderBy(desc(pageVersionsTable.createdAt))
     .limit(20);
