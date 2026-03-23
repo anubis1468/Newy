@@ -8,6 +8,8 @@ import { useCreateConversation } from "@workspace/api-client-react";
 import { useNavigate } from "react-router-dom";
 import { useAppContext } from "@/hooks/use-app-context";
 import { useAuth } from "@/hooks/use-auth";
+import { useChatStream } from "@/hooks/use-chat-stream";
+
 type ModelChoice = "auto" | "fast" | "expert" | "heavy";
 
 export function VoicePage() {
@@ -18,6 +20,7 @@ export function VoicePage() {
   const { model, setModel, isPrivate, setIsPrivate } = useAppContext();
   const { user } = useAuth();
   const isPaidUser = user?.plan === "supersurge";
+  const { streamMessage } = useChatStream();
 
   const handleSendToChat = async () => {
     if (!transcript.trim()) return;
@@ -26,12 +29,7 @@ export function VoicePage() {
       const newConv = await createMutation.mutateAsync({ 
         data: { title: transcript.slice(0, 60) } 
       });
-      fetch(`/api/conversations/${newConv.id}/messages`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({ content: transcript, model, isPrivate }),
-      });
+      await streamMessage(newConv.id, { content: transcript, model, isPrivate });
       navigate(`/chat/${newConv.id}`);
     } finally {
       setIsSending(false);

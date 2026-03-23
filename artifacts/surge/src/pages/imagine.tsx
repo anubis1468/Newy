@@ -55,6 +55,7 @@ export function ImaginePage() {
   const [videoQuality, setVideoQuality] = useState<"480p"|"720p"|"1080p">("720p");
   const [lastPrompt, setLastPrompt] = useState("");
   const [imageLoading, setImageLoading] = useState(false);
+  const [imageError, setImageError] = useState(false);
 
   const discoverImages = Array.from({ length: 12 }).map((_, i) => 
     `https://image.pollinations.ai/prompt/masterpiece%20digital%20art%20concept?seed=${1000 + i}&width=400&height=400&nologo=true`
@@ -67,6 +68,7 @@ export function ImaginePage() {
     const currentPrompt = prompt.trim();
     setIsGenerating(true);
     setImageLoading(true);
+    setImageError(false);
     setGeneratedImage(null);
     setGeneratedVideo(null);
     setLastPrompt(currentPrompt);
@@ -262,7 +264,7 @@ export function ImaginePage() {
             >
               <div className="relative max-w-5xl w-full h-full flex flex-col items-center justify-center">
                 <button
-                  onClick={() => { setGeneratedImage(null); setGeneratedVideo(null); setImageLoading(false); }}
+                  onClick={() => { setGeneratedImage(null); setGeneratedVideo(null); setImageLoading(false); setImageError(false); }}
                   className="absolute top-4 right-4 p-3 bg-card border border-border rounded-full hover:bg-accent transition-colors z-10"
                 >
                   <X className="w-6 h-6" />
@@ -282,17 +284,29 @@ export function ImaginePage() {
                     />
                   ) : (
                     <>
-                      {imageLoading && (
+                      {imageLoading && !imageError && (
                         <div className="absolute inset-0 flex flex-col items-center justify-center gap-3">
                           <Loader2 className="w-10 h-10 text-primary animate-spin" />
                           <p className="text-sm text-muted-foreground">Generating image...</p>
                         </div>
                       )}
+                      {imageError && (
+                        <div className="absolute inset-0 flex flex-col items-center justify-center gap-3">
+                          <ImageOff className="w-12 h-12 text-muted-foreground" />
+                          <p className="text-sm text-muted-foreground">Image failed to load</p>
+                          <button
+                            onClick={() => { setImageError(false); setImageLoading(true); setGeneratedImage(generatedImage! + "&retry=1"); }}
+                            className="px-4 py-2 text-sm bg-primary text-primary-foreground rounded-lg hover:opacity-90"
+                          >
+                            Retry
+                          </button>
+                        </div>
+                      )}
                       <img 
                         src={generatedImage!} 
-                        className={cn("max-w-full max-h-full object-contain transition-opacity duration-300", imageLoading ? "opacity-0" : "opacity-100")}
-                        onLoad={() => setImageLoading(false)}
-                        onError={() => setImageLoading(false)}
+                        className={cn("max-w-full max-h-full object-contain transition-opacity duration-300", (imageLoading || imageError) ? "opacity-0" : "opacity-100")}
+                        onLoad={() => { setImageLoading(false); setImageError(false); }}
+                        onError={() => { setImageLoading(false); setImageError(true); }}
                       />
                     </>
                   )}
@@ -333,6 +347,7 @@ export function ImaginePage() {
                         setGeneratedImage(null);
                         setGeneratedVideo(null);
                         setImageLoading(false);
+                        setImageError(false);
                         setPrompt(lastPrompt);
                         document.getElementById("prompt-input")?.focus();
                       }}
