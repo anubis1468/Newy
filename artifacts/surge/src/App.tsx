@@ -14,6 +14,16 @@ import { TasksPage } from "@/pages/tasks";
 import { SearchPage } from "@/pages/search";
 import NotFound from "@/pages/not-found";
 
+// Admin Pages
+import { AdminDashboard } from "@/pages/admin/dashboard";
+import { AdminUsers } from "@/pages/admin/users";
+import { AdminPages } from "@/pages/admin/pages";
+import { PageEditor } from "@/pages/admin/editor";
+import { AdminDesign } from "@/pages/admin/design";
+import { AdminAnnouncements } from "@/pages/admin/announcements";
+import { AdminModeration } from "@/pages/admin/moderation";
+import { AdminAnalytics } from "@/pages/admin/analytics";
+
 const queryClient = new QueryClient();
 
 interface ProtectedRouteProps {
@@ -49,6 +59,16 @@ function AppRoutes() {
       <Route path="/imagine" element={<ProtectedRoute component={ImaginePage} />} />
       <Route path="/tasks" element={<ProtectedRoute component={TasksPage} />} />
       <Route path="/search" element={<ProtectedRoute component={SearchPage} />} />
+
+      {/* Admin routes — AdminLayout handles role-based access */}
+      <Route path="/admin" element={<ProtectedRoute component={AdminDashboard} />} />
+      <Route path="/admin/users" element={<ProtectedRoute component={AdminUsers} />} />
+      <Route path="/admin/pages" element={<ProtectedRoute component={AdminPages} />} />
+      <Route path="/admin/editor/:id" element={<ProtectedRoute component={PageEditor} />} />
+      <Route path="/admin/design" element={<ProtectedRoute component={AdminDesign} />} />
+      <Route path="/admin/announcements" element={<ProtectedRoute component={AdminAnnouncements} />} />
+      <Route path="/admin/moderation" element={<ProtectedRoute component={AdminModeration} />} />
+      <Route path="/admin/analytics" element={<ProtectedRoute component={AdminAnalytics} />} />
 
       <Route path="/" element={<Navigate to="/chat" replace />} />
       <Route path="*" element={<NotFound />} />

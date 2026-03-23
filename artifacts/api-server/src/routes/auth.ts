@@ -2,8 +2,8 @@ import { Router, type IRouter } from "express";
 import passport from "passport";
 import bcrypt from "bcryptjs";
 import { db } from "@workspace/db";
-import { usersTable } from "@workspace/db/schema";
-import { eq } from "drizzle-orm";
+import { usersTable, adminRolesTable } from "@workspace/db/schema";
+import { eq, count } from "drizzle-orm";
 import type { User } from "@workspace/db/schema";
 
 const router: IRouter = Router();
@@ -51,6 +51,11 @@ router.post("/auth/register", async (req, res): Promise<void> => {
     .insert(usersTable)
     .values({ email, passwordHash, displayName })
     .returning();
+
+  const [{ total }] = await db.select({ total: count() }).from(usersTable);
+  if (total === 1) {
+    await db.insert(adminRolesTable).values({ userId: user.id, role: "super_admin" });
+  }
 
   await new Promise<void>((resolve, reject) => {
     req.login(user, (err) => (err ? reject(err) : resolve()));

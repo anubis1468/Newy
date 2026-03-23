@@ -7,6 +7,8 @@ import tasksRouter from "./tasks";
 import uploadRouter from "./upload";
 import billingRouter from "./billing";
 import imagineRouter from "./imagine";
+import adminRouter from "./admin";
+import siteSettingsRouter from "./site-settings";
 
 const router: IRouter = Router();
 
@@ -18,5 +20,7 @@ router.use(tasksRouter);
 router.use(uploadRouter);
 router.use(billingRouter);
 router.use(imagineRouter);
+router.use(adminRouter);
+router.use(siteSettingsRouter);
 
 export default router;

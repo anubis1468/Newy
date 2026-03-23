@@ -158,6 +158,9 @@ function AppLayoutInner({ children }: { children: ReactNode }) {
               <button onClick={() => { setIsSettingsOpen(true); setMenuOpen(false); }} className="w-full flex items-center px-4 py-2.5 text-sm hover:bg-accent transition-colors">
                 <Settings className="w-4 h-4 mr-3 text-muted-foreground" /> Settings
               </button>
+              <Link to="/admin" onClick={() => setMenuOpen(false)} className="w-full flex items-center px-4 py-2.5 text-sm hover:bg-accent transition-colors text-violet-400">
+                <ShieldAlert className="w-4 h-4 mr-3" /> Admin Panel
+              </Link>
               <button className="w-full flex items-center px-4 py-2.5 text-sm hover:bg-accent transition-colors">
                 <Folder className="w-4 h-4 mr-3 text-muted-foreground" /> Files
               </button>
