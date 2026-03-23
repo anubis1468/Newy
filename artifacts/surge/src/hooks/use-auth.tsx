@@ -1,10 +1,10 @@
 import { createContext, useContext, ReactNode } from "react";
-import { useLocation } from "wouter";
-import { 
+import { useNavigate } from "react-router-dom";
+import {
   useGetMe,
   getGetMeQueryKey,
-  useLogin, 
-  useRegister, 
+  useLogin,
+  useRegister,
   useLogout,
   AuthUser,
   LoginBody,
@@ -25,9 +25,9 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [, setLocation] = useLocation();
+  const navigate = useNavigate();
   const { toast } = useToast();
-  
+
   const { data: user, isLoading, refetch } = useGetMe({
     query: {
       queryKey: getGetMeQueryKey(),
@@ -40,7 +40,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     mutation: {
       onSuccess: () => {
         refetch();
-        setLocation("/chat");
+        navigate("/chat");
       },
       onError: (error: LoginMutationError) => {
         toast({
@@ -56,7 +56,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     mutation: {
       onSuccess: () => {
         refetch();
-        setLocation("/chat");
+        navigate("/chat");
       },
       onError: (error: RegisterMutationError) => {
         toast({
@@ -72,7 +72,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     mutation: {
       onSuccess: () => {
         refetch();
-        setLocation("/login");
+        navigate("/login");
       }
     }
   });
@@ -81,9 +81,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     <AuthContext.Provider value={{
       user: user || null,
       isLoading,
-      login: async (data) => { await loginMutation.mutateAsync({ data }) },
-      register: async (data) => { await registerMutation.mutateAsync({ data }) },
-      logout: async () => { await logoutMutation.mutateAsync() }
+      login: async (data) => { await loginMutation.mutateAsync({ data }); },
+      register: async (data) => { await registerMutation.mutateAsync({ data }); },
+      logout: async () => { await logoutMutation.mutateAsync(); }
     }}>
       {children}
     </AuthContext.Provider>

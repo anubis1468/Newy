@@ -224,6 +224,7 @@ export const ListTasksResponseItem = zod.object({
   nextRunAt: zod.date().nullish(),
   lastResult: zod.string().nullish(),
   notificationsCount: zod.number(),
+  notificationType: zod.enum(["in-app", "email", "none"]),
   createdAt: zod.date(),
 });
 export const ListTasksResponse = zod.array(ListTasksResponseItem);
@@ -236,6 +237,7 @@ export const CreateTaskBody = zod.object({
   prompt: zod.string(),
   schedule: zod.enum(["hourly", "daily", "weekly", "monthly"]),
   model: zod.enum(["auto", "fast", "expert", "heavy"]),
+  notificationType: zod.enum(["in-app", "email", "none"]).optional(),
 });
 
 /**
@@ -251,6 +253,7 @@ export const UpdateTaskBody = zod.object({
   schedule: zod.enum(["hourly", "daily", "weekly", "monthly"]).optional(),
   model: zod.enum(["auto", "fast", "expert", "heavy"]).optional(),
   isActive: zod.boolean().optional(),
+  notificationType: zod.enum(["in-app", "email", "none"]).optional(),
 });
 
 export const UpdateTaskResponse = zod.object({
@@ -265,6 +268,7 @@ export const UpdateTaskResponse = zod.object({
   nextRunAt: zod.date().nullish(),
   lastResult: zod.string().nullish(),
   notificationsCount: zod.number(),
+  notificationType: zod.enum(["in-app", "email", "none"]),
   createdAt: zod.date(),
 });
 

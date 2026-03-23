@@ -1,22 +1,50 @@
 import { useState } from "react";
 import { AppLayout } from "@/components/layout";
 import { useListTasks, useCreateTask, useDeleteTask, useUpdateTask, Task } from "@workspace/api-client-react";
-import { Plus, Clock, MoreVertical, Trash2, Edit2, PlayCircle, PauseCircle } from "lucide-react";
+import { Plus, Clock, Trash2, PlayCircle, PauseCircle, Edit2, ChevronDown, Bell, BellOff } from "lucide-react";
 import { formatTimeRelative, cn } from "@/lib/utils";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
+
+type Schedule = "hourly"|"daily"|"weekly"|"monthly";
+type ModelType = "auto"|"fast"|"expert"|"heavy";
+type NotificationType = "in-app"|"email"|"none";
+
+interface TaskFormState {
+  name: string;
+  prompt: string;
+  schedule: Schedule;
+  model: ModelType;
+  notificationType: NotificationType;
+}
+
+const DEFAULT_FORM: TaskFormState = {
+  name: "",
+  prompt: "",
+  schedule: "daily",
+  model: "auto",
+  notificationType: "in-app",
+};
 
 export function TasksPage() {
   const { data: tasks, isLoading } = useListTasks();
   const deleteMutation = useDeleteTask();
   const updateMutation = useUpdateTask();
   const [isNewModalOpen, setIsNewModalOpen] = useState(false);
+  const [editingTask, setEditingTask] = useState<Task | null>(null);
+
+  const handleToggle = (id: number, active: boolean) => {
+    updateMutation.mutate({ id, data: { isActive: active } });
+  };
 
   return (
     <AppLayout>
       <div className="max-w-6xl mx-auto p-4 sm:p-8 h-full flex flex-col">
         <div className="flex items-center justify-between mb-8">
-          <h1 className="text-3xl font-bold tracking-tight">Scheduled Tasks</h1>
-          <button 
+          <div>
+            <h1 className="text-3xl font-bold tracking-tight">Scheduled Tasks</h1>
+            <p className="text-muted-foreground mt-1">Automate recurring prompts and get notified when they run</p>
+          </div>
+          <button
             onClick={() => setIsNewModalOpen(true)}
             className="flex items-center gap-2 px-5 py-2.5 bg-primary text-primary-foreground rounded-xl font-semibold shadow-md hover:scale-105 active:scale-95 transition-all"
           >
@@ -30,7 +58,9 @@ export function TasksPage() {
           </div>
         ) : !tasks || tasks.length === 0 ? (
           <div className="flex-1 flex flex-col items-center justify-center text-center max-w-md mx-auto">
-            <img src={`${import.meta.env.BASE_URL}images/tasks-empty.png`} alt="No tasks" className="w-48 h-48 mb-8 opacity-80 mix-blend-screen" />
+            <div className="w-24 h-24 rounded-full bg-accent/50 flex items-center justify-center mb-8">
+              <Clock className="w-12 h-12 text-muted-foreground/50" />
+            </div>
             <h2 className="text-2xl font-bold mb-3">Automate your workflows</h2>
             <p className="text-muted-foreground mb-8">Schedule Surge to run prompts automatically on a recurring basis and get notified when results are ready.</p>
             <button onClick={() => setIsNewModalOpen(true)} className="px-6 py-3 bg-card border border-border hover:bg-accent rounded-xl font-semibold transition-colors">
@@ -40,47 +70,96 @@ export function TasksPage() {
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {tasks.map((task) => (
-              <TaskCard key={task.id} task={task} onDelete={(id) => deleteMutation.mutate({ id })} onToggle={(id, active) => updateMutation.mutate({ id, data: { isActive: active } })} />
+              <TaskCard
+                key={task.id}
+                task={task}
+                onDelete={(id) => deleteMutation.mutate({ id })}
+                onToggle={handleToggle}
+                onEdit={(t) => setEditingTask(t)}
+              />
             ))}
           </div>
         )}
       </div>
 
-      <NewTaskModal open={isNewModalOpen} onOpenChange={setIsNewModalOpen} />
+      <TaskModal
+        open={isNewModalOpen}
+        onOpenChange={setIsNewModalOpen}
+        mode="create"
+      />
+
+      {editingTask && (
+        <TaskModal
+          open={Boolean(editingTask)}
+          onOpenChange={(open) => { if (!open) setEditingTask(null); }}
+          mode="edit"
+          task={editingTask}
+        />
+      )}
     </AppLayout>
   );
 }
 
-function TaskCard({ task, onDelete, onToggle }: { task: Task, onDelete: (id: number) => void, onToggle: (id: number, active: boolean) => void }) {
+function TaskCard({
+  task,
+  onDelete,
+  onToggle,
+  onEdit,
+}: {
+  task: Task;
+  onDelete: (id: number) => void;
+  onToggle: (id: number, active: boolean) => void;
+  onEdit: (task: Task) => void;
+}) {
+  const notifIcon = task.notificationType === "none" ? BellOff : Bell;
+  const NotifIcon = notifIcon;
+
   return (
     <div className={cn(
       "bg-card border rounded-2xl p-5 shadow-sm transition-all duration-300 relative group flex flex-col",
       task.isActive ? "border-border hover:border-primary/50 hover:shadow-md" : "border-border/50 opacity-70 bg-background/50"
     )}>
       <div className="flex items-start justify-between mb-3">
-        <h3 className="font-bold text-lg leading-tight line-clamp-1">{task.name}</h3>
-        <div className="flex items-center gap-2">
-          <button 
+        <h3 className="font-bold text-lg leading-tight line-clamp-1 pr-2">{task.name}</h3>
+        <div className="flex items-center gap-1 shrink-0">
+          <button
+            onClick={() => onEdit(task)}
+            className="p-1.5 rounded-md hover:bg-accent text-muted-foreground transition-colors opacity-0 group-hover:opacity-100"
+            title="Edit task"
+          >
+            <Edit2 className="w-4 h-4" />
+          </button>
+          <button
             onClick={() => onToggle(task.id, !task.isActive)}
             className="p-1.5 rounded-md hover:bg-accent text-muted-foreground transition-colors"
+            title={task.isActive ? "Pause task" : "Resume task"}
           >
             {task.isActive ? <PauseCircle className="w-5 h-5" /> : <PlayCircle className="w-5 h-5" />}
           </button>
-          <button onClick={() => onDelete(task.id)} className="p-1.5 rounded-md hover:bg-destructive/10 text-muted-foreground hover:text-destructive transition-colors opacity-0 group-hover:opacity-100">
+          <button
+            onClick={() => onDelete(task.id)}
+            className="p-1.5 rounded-md hover:bg-destructive/10 text-muted-foreground hover:text-destructive transition-colors opacity-0 group-hover:opacity-100"
+            title="Delete task"
+          >
             <Trash2 className="w-4 h-4" />
           </button>
         </div>
       </div>
-      
+
       <p className="text-sm text-muted-foreground line-clamp-2 mb-4 flex-1">
         <span className="font-mono text-xs opacity-70 mr-2 border border-border rounded px-1">{task.model}</span>
         {task.prompt}
       </p>
 
       <div className="flex items-center justify-between text-xs font-medium pt-4 border-t border-border/50">
-        <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-accent text-foreground">
-          <Clock className="w-3.5 h-3.5" />
-          <span className="capitalize">{task.schedule}</span>
+        <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-accent text-foreground">
+            <Clock className="w-3.5 h-3.5" />
+            <span className="capitalize">{task.schedule}</span>
+          </div>
+          <div className="flex items-center gap-1 px-2 py-1 rounded-full bg-accent text-muted-foreground" title={`Notifications: ${task.notificationType ?? "in-app"}`}>
+            <NotifIcon className="w-3 h-3" />
+          </div>
         </div>
         <div className="text-muted-foreground text-right">
           <div>Next: {formatTimeRelative(task.nextRunAt)}</div>
@@ -90,61 +169,157 @@ function TaskCard({ task, onDelete, onToggle }: { task: Task, onDelete: (id: num
   );
 }
 
-function NewTaskModal({ open, onOpenChange }: { open: boolean, onOpenChange: (open: boolean) => void }) {
+function TaskModal({
+  open,
+  onOpenChange,
+  mode,
+  task,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  mode: "create" | "edit";
+  task?: Task;
+}) {
   const createMutation = useCreateTask();
-  const [name, setName] = useState("");
-  const [prompt, setPrompt] = useState("");
-  const [schedule, setSchedule] = useState<"hourly"|"daily"|"weekly"|"monthly">("daily");
-  const [model, setModel] = useState<"auto"|"fast"|"expert"|"heavy">("auto");
+  const updateMutation = useUpdateTask();
+
+  const [form, setForm] = useState<TaskFormState>(() => ({
+    name: task?.name ?? "",
+    prompt: task?.prompt ?? "",
+    schedule: (task?.schedule as Schedule) ?? "daily",
+    model: (task?.model as ModelType) ?? "auto",
+    notificationType: (task?.notificationType as NotificationType) ?? "in-app",
+  }));
+
+  const set = <K extends keyof TaskFormState>(k: K, v: TaskFormState[K]) =>
+    setForm((prev) => ({ ...prev, [k]: v }));
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    await createMutation.mutateAsync({
-      data: { name, prompt, schedule, model }
-    });
+    if (mode === "create") {
+      await createMutation.mutateAsync({ data: form });
+    } else if (task) {
+      await updateMutation.mutateAsync({ id: task.id, data: form });
+    }
     onOpenChange(false);
-    setName(""); setPrompt("");
   };
+
+  const isPending = createMutation.isPending || updateMutation.isPending;
+  const title = mode === "create" ? "Create Task" : "Edit Task";
+
+  const SCHEDULE_OPTIONS: { value: Schedule; label: string; desc: string }[] = [
+    { value: "hourly", label: "Hourly", desc: "Runs every hour" },
+    { value: "daily", label: "Daily", desc: "Runs once a day" },
+    { value: "weekly", label: "Weekly", desc: "Runs once a week" },
+    { value: "monthly", label: "Monthly", desc: "Runs once a month" },
+  ];
+
+  const NOTIFICATION_OPTIONS: { value: NotificationType; label: string; icon: React.ElementType }[] = [
+    { value: "in-app", label: "In-App", icon: Bell },
+    { value: "email", label: "Email", icon: Bell },
+    { value: "none", label: "None", icon: BellOff },
+  ];
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md bg-card border-border rounded-2xl shadow-2xl p-6">
-        <h2 className="text-2xl font-bold mb-6">Create Task</h2>
-        <form onSubmit={handleSubmit} className="space-y-4">
+      <DialogContent className="sm:max-w-lg bg-card border-border rounded-2xl shadow-2xl p-6">
+        <h2 className="text-2xl font-bold mb-6">{title}</h2>
+        <form onSubmit={handleSubmit} className="space-y-5">
+
           <div className="space-y-1.5">
             <label className="text-sm font-medium text-muted-foreground">Task Name</label>
-            <input required value={name} onChange={e=>setName(e.target.value)} className="w-full px-4 py-2.5 bg-background border border-border rounded-xl focus:border-primary focus:ring-1 focus:ring-primary outline-none" placeholder="Daily morning brief" />
+            <input
+              required
+              value={form.name}
+              onChange={(e) => set("name", e.target.value)}
+              className="w-full px-4 py-2.5 bg-background border border-border rounded-xl focus:border-primary focus:ring-1 focus:ring-primary outline-none"
+              placeholder="Daily morning brief"
+            />
           </div>
+
           <div className="space-y-1.5">
             <label className="text-sm font-medium text-muted-foreground">Prompt</label>
-            <textarea required value={prompt} onChange={e=>setPrompt(e.target.value)} rows={3} className="w-full px-4 py-2.5 bg-background border border-border rounded-xl focus:border-primary focus:ring-1 focus:ring-primary outline-none resize-none" placeholder="Summarize the top tech news today..." />
+            <textarea
+              required
+              value={form.prompt}
+              onChange={(e) => set("prompt", e.target.value)}
+              rows={3}
+              className="w-full px-4 py-2.5 bg-background border border-border rounded-xl focus:border-primary focus:ring-1 focus:ring-primary outline-none resize-none"
+              placeholder="Summarize the top tech news today..."
+            />
           </div>
-          
+
+          <div className="space-y-2">
+            <label className="text-sm font-medium text-muted-foreground">Schedule</label>
+            <div className="grid grid-cols-2 gap-2">
+              {SCHEDULE_OPTIONS.map(({ value, label, desc }) => (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => set("schedule", value)}
+                  className={cn(
+                    "p-3 rounded-xl border text-left transition-all",
+                    form.schedule === value
+                      ? "border-primary bg-primary/5 text-foreground"
+                      : "border-border text-muted-foreground hover:bg-accent hover:text-foreground"
+                  )}
+                >
+                  <div className="font-medium text-sm">{label}</div>
+                  <div className="text-xs opacity-70">{desc}</div>
+                </button>
+              ))}
+            </div>
+          </div>
+
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <label className="text-sm font-medium text-muted-foreground">Schedule</label>
-              <select value={schedule} onChange={e=>setSchedule(e.target.value as "hourly"|"daily"|"weekly"|"monthly")} className="w-full px-4 py-2.5 bg-background border border-border rounded-xl outline-none appearance-none">
-                <option value="hourly">Hourly</option>
-                <option value="daily">Daily</option>
-                <option value="weekly">Weekly</option>
-                <option value="monthly">Monthly</option>
-              </select>
-            </div>
-            <div className="space-y-1.5">
               <label className="text-sm font-medium text-muted-foreground">Model</label>
-              <select value={model} onChange={e=>setModel(e.target.value as "auto"|"fast"|"expert"|"heavy")} className="w-full px-4 py-2.5 bg-background border border-border rounded-xl outline-none appearance-none">
-                <option value="auto">Auto ⚡</option>
-                <option value="fast">Fast 🚀</option>
-                <option value="expert">Expert 🧠</option>
-                <option value="heavy">Heavy 💎</option>
-              </select>
+              <div className="relative">
+                <select
+                  value={form.model}
+                  onChange={(e) => set("model", e.target.value as ModelType)}
+                  className="w-full px-4 py-2.5 bg-background border border-border rounded-xl outline-none appearance-none pr-8"
+                >
+                  <option value="auto">Auto</option>
+                  <option value="fast">Fast</option>
+                  <option value="expert">Expert</option>
+                  <option value="heavy">Heavy</option>
+                </select>
+                <ChevronDown className="absolute right-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-sm font-medium text-muted-foreground">Notifications</label>
+              <div className="relative">
+                <select
+                  value={form.notificationType}
+                  onChange={(e) => set("notificationType", e.target.value as NotificationType)}
+                  className="w-full px-4 py-2.5 bg-background border border-border rounded-xl outline-none appearance-none pr-8"
+                >
+                  {NOTIFICATION_OPTIONS.map(({ value, label }) => (
+                    <option key={value} value={value}>{label}</option>
+                  ))}
+                </select>
+                <ChevronDown className="absolute right-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
+              </div>
             </div>
           </div>
 
           <div className="pt-4 flex justify-end gap-3">
-            <button type="button" onClick={()=>onOpenChange(false)} className="px-5 py-2.5 text-sm font-medium hover:bg-accent rounded-xl transition-colors">Cancel</button>
-            <button type="submit" disabled={createMutation.isPending} className="px-6 py-2.5 bg-primary text-primary-foreground rounded-xl font-semibold hover:opacity-90 transition-opacity">
-              Create Task
+            <button
+              type="button"
+              onClick={() => onOpenChange(false)}
+              className="px-5 py-2.5 text-sm font-medium hover:bg-accent rounded-xl transition-colors"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={isPending}
+              className="px-6 py-2.5 bg-primary text-primary-foreground rounded-xl font-semibold hover:opacity-90 transition-opacity disabled:opacity-60"
+            >
+              {isPending ? "Saving..." : mode === "create" ? "Create Task" : "Save Changes"}
             </button>
           </div>
         </form>

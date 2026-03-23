@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { UpdateTaskBodyModel } from "./updateTaskBodyModel";
+import type { UpdateTaskBodyNotificationType } from "./updateTaskBodyNotificationType";
 import type { UpdateTaskBodySchedule } from "./updateTaskBodySchedule";
 
 export interface UpdateTaskBody {
@@ -14,4 +15,5 @@ export interface UpdateTaskBody {
   schedule?: UpdateTaskBodySchedule;
   model?: UpdateTaskBodyModel;
   isActive?: boolean;
+  notificationType?: UpdateTaskBodyNotificationType;
 }

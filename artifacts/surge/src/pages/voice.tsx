@@ -5,13 +5,13 @@ import { cn } from "@/lib/utils";
 import { motion, AnimatePresence } from "framer-motion";
 import { useState } from "react";
 import { useCreateConversation } from "@workspace/api-client-react";
-import { useLocation } from "wouter";
+import { useNavigate } from "react-router-dom";
 
 export function VoicePage() {
   const { isRecording, transcript, toggleRecording, isSupported } = useVoiceRecognition();
   const [isSending, setIsSending] = useState(false);
   const createMutation = useCreateConversation();
-  const [, setLocation] = useLocation();
+  const navigate = useNavigate();
 
   const handleSendToChat = async () => {
     if (!transcript.trim()) return;
@@ -25,7 +25,7 @@ export function VoicePage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ content: transcript, model: "auto" }),
       });
-      setLocation(`/chat/${newConv.id}`);
+      navigate(`/chat/${newConv.id}`);
     } finally {
       setIsSending(false);
     }

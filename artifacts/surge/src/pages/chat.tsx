@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from "react";
-import { Link, useRoute, useLocation } from "wouter";
+import { Link, useParams, useNavigate } from "react-router-dom";
 import { AppLayout } from "@/components/layout";
 import { useGetConversation, useCreateConversation, Message, getGetConversationQueryKey } from "@workspace/api-client-react";
 import { useChatStream } from "@/hooks/use-chat-stream";
@@ -18,9 +18,9 @@ interface UploadedFile {
 }
 
 export function ChatPage() {
-  const [match, params] = useRoute("/chat/:id");
-  const [, setLocation] = useLocation();
-  const conversationId = match ? parseInt(params.id, 10) : null;
+  const { id } = useParams<{ id?: string }>();
+  const navigate = useNavigate();
+  const conversationId = id ? parseInt(id, 10) : null;
 
   const [input, setInput] = useState("");
   const { model } = useAppContext();
@@ -88,7 +88,7 @@ export function ChatPage() {
       const title = (input.trim() || attachment?.filename || "New conversation").slice(0, 40);
       const newConv = await createMutation.mutateAsync({ data: { title } });
       activeId = newConv.id;
-      setLocation(`/chat/${newConv.id}`, { replace: true });
+      navigate(`/chat/${newConv.id}`, { replace: true });
     }
 
     if (activeId) {
@@ -258,7 +258,7 @@ export function ChatPage() {
                 >
                   {isUploading ? <Loader2 className="w-5 h-5 animate-spin" /> : <Paperclip className="w-5 h-5" />}
                 </button>
-                <Link href="/voice" className="p-2 text-muted-foreground hover:text-foreground hover:bg-accent rounded-full transition-colors block">
+                <Link to="/voice" className="p-2 text-muted-foreground hover:text-foreground hover:bg-accent rounded-full transition-colors block">
                   <Mic className="w-5 h-5" />
                 </Link>
               </div>

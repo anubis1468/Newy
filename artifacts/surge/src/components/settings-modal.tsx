@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { useAuth } from "@/hooks/use-auth";
 import { 
@@ -6,7 +6,7 @@ import {
   ExternalLink, Trash2, Download, Check
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useCreateBillingPortal, useCreateCheckout, useUpdatePersona, useDeleteAllConversations } from "@workspace/api-client-react";
+import { useCreateCheckout, useUpdatePersona, useDeleteAllConversations } from "@workspace/api-client-react";
 import { useToast } from "@/components/ui/use-toast";
 
 interface SettingsModalProps {
@@ -14,22 +14,66 @@ interface SettingsModalProps {
   onOpenChange: (open: boolean) => void;
 }
 
+function useSetting<T>(key: string, defaultValue: T): [T, (v: T) => void] {
+  const [value, setValue] = useState<T>(() => {
+    try {
+      const stored = localStorage.getItem(key);
+      return stored !== null ? (JSON.parse(stored) as T) : defaultValue;
+    } catch {
+      return defaultValue;
+    }
+  });
+  const set = (v: T) => {
+    setValue(v);
+    localStorage.setItem(key, JSON.stringify(v));
+  };
+  return [value, set];
+}
+
 export function SettingsModal({ open, onOpenChange }: SettingsModalProps) {
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState<string>("account");
   const { toast } = useToast();
-  
-  const portalMutation = useCreateBillingPortal();
+
   const checkoutMutation = useCreateCheckout();
   const personaMutation = useUpdatePersona();
   const deleteAllMutation = useDeleteAllConversations();
 
+  // Persisted appearance settings
+  const [theme, setTheme] = useSetting<"light"|"dark"|"system">("surge:theme", "dark");
+  const [wrapLines, setWrapLines] = useSetting<boolean>("surge:wrapLines", true);
+  const [showPreviews, setShowPreviews] = useSetting<boolean>("surge:showPreviews", true);
+
+  // Persisted behavior settings
+  const [autoScroll, setAutoScroll] = useSetting<boolean>("surge:autoScroll", true);
+  const [cmdEnterSubmit, setCmdEnterSubmit] = useSetting<boolean>("surge:cmdEnterSubmit", false);
+  const [hideThinking, setHideThinking] = useSetting<boolean>("surge:hideThinking", false);
+
+  // Persisted data controls
+  const [improveModel, setImproveModel] = useSetting<boolean>("surge:improveModel", false);
+
+  useEffect(() => {
+    if (theme === "light") {
+      document.documentElement.classList.remove("dark");
+    } else if (theme === "dark") {
+      document.documentElement.classList.add("dark");
+    } else {
+      if (window.matchMedia("(prefers-color-scheme: dark)").matches) {
+        document.documentElement.classList.add("dark");
+      } else {
+        document.documentElement.classList.remove("dark");
+      }
+    }
+  }, [theme]);
+
   const handleManageBilling = async () => {
     try {
-      const res = await portalMutation.mutateAsync();
-      window.location.href = res.url;
-    } catch (e) {
-      toast({ title: "Error", description: "Could not open billing portal", variant: "destructive" });
+      const res = await fetch("/api/billing/portal", { credentials: "include" });
+      if (!res.ok) throw new Error("portal error");
+      const data = await res.json() as { url: string };
+      window.location.href = data.url;
+    } catch {
+      toast({ title: "Error", description: "Could not open billing portal. Configure Stripe to enable this.", variant: "destructive" });
     }
   };
 
@@ -37,8 +81,8 @@ export function SettingsModal({ open, onOpenChange }: SettingsModalProps) {
     try {
       const res = await checkoutMutation.mutateAsync();
       window.location.href = res.url;
-    } catch (e) {
-      toast({ title: "Error", description: "Could not start checkout", variant: "destructive" });
+    } catch {
+      toast({ title: "Error", description: "Could not start checkout. Configure Stripe to enable billing.", variant: "destructive" });
     }
   };
 
@@ -46,7 +90,7 @@ export function SettingsModal({ open, onOpenChange }: SettingsModalProps) {
     try {
       await personaMutation.mutateAsync({ data: { persona: e.target.value } });
       toast({ title: "Saved", description: "Persona updated successfully" });
-    } catch (e) {
+    } catch {
       toast({ title: "Error", description: "Failed to save persona", variant: "destructive" });
     }
   };
@@ -62,7 +106,6 @@ export function SettingsModal({ open, onOpenChange }: SettingsModalProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-4xl h-[80vh] p-0 overflow-hidden bg-card border-border/50 shadow-2xl flex gap-0 rounded-2xl">
-        {/* Settings Sidebar */}
         <div className="w-64 bg-background/50 border-r border-border/50 p-4 flex flex-col gap-1 overflow-y-auto">
           <h2 className="text-xl font-bold mb-6 px-2 mt-2">Settings</h2>
           {tabs.map((tab) => (
@@ -71,8 +114,8 @@ export function SettingsModal({ open, onOpenChange }: SettingsModalProps) {
               onClick={() => setActiveTab(tab.id)}
               className={cn(
                 "flex items-center gap-3 w-full px-3 py-2.5 rounded-xl text-sm font-medium transition-colors",
-                activeTab === tab.id 
-                  ? "bg-primary text-primary-foreground shadow-sm" 
+                activeTab === tab.id
+                  ? "bg-primary text-primary-foreground shadow-sm"
                   : "text-muted-foreground hover:bg-accent hover:text-foreground"
               )}
             >
@@ -82,22 +125,19 @@ export function SettingsModal({ open, onOpenChange }: SettingsModalProps) {
           ))}
         </div>
 
-        {/* Settings Content */}
         <div className="flex-1 overflow-y-auto p-8 bg-card">
           <div className="max-w-2xl mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-2 duration-300">
-            
+
             {activeTab === "account" && (
               <div className="space-y-8">
-                <div>
-                  <h3 className="text-2xl font-semibold mb-6">Account</h3>
-                  <div className="flex items-center gap-6 p-6 bg-accent/30 rounded-2xl border border-border/50">
-                    <div className="w-20 h-20 rounded-full bg-gradient-to-tr from-primary to-accent flex items-center justify-center text-2xl font-bold border-2 border-background shadow-lg">
-                      {user?.avatarUrl ? <img src={user.avatarUrl} className="w-full h-full rounded-full object-cover" /> : user?.displayName?.charAt(0).toUpperCase()}
-                    </div>
-                    <div>
-                      <h4 className="text-lg font-bold">{user?.displayName}</h4>
-                      <p className="text-muted-foreground">{user?.email}</p>
-                    </div>
+                <h3 className="text-2xl font-semibold mb-6">Account</h3>
+                <div className="flex items-center gap-6 p-6 bg-accent/30 rounded-2xl border border-border/50">
+                  <div className="w-20 h-20 rounded-full bg-gradient-to-tr from-primary to-accent flex items-center justify-center text-2xl font-bold border-2 border-background shadow-lg">
+                    {user?.avatarUrl ? <img src={user.avatarUrl} className="w-full h-full rounded-full object-cover" /> : user?.displayName?.charAt(0).toUpperCase()}
+                  </div>
+                  <div>
+                    <h4 className="text-lg font-bold">{user?.displayName}</h4>
+                    <p className="text-muted-foreground">{user?.email}</p>
                   </div>
                 </div>
 
@@ -106,7 +146,7 @@ export function SettingsModal({ open, onOpenChange }: SettingsModalProps) {
                   <div className="flex items-center justify-between p-5 bg-accent/30 rounded-2xl border border-border/50">
                     <div>
                       <div className="font-semibold text-lg flex items-center gap-2">
-                        {user?.plan === "free" ? "Free Plan" : "SuperSurge"} 
+                        {user?.plan === "free" ? "Free Plan" : "SuperSurge"}
                         {user?.plan === "supersurge" && <span className="bg-primary/20 text-primary text-xs px-2 py-0.5 rounded-full uppercase tracking-wider">Active</span>}
                       </div>
                       <p className="text-sm text-muted-foreground mt-1">
@@ -128,11 +168,17 @@ export function SettingsModal({ open, onOpenChange }: SettingsModalProps) {
                 <div className="space-y-4">
                   <h4 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Connected Accounts</h4>
                   <div className="space-y-3">
-                    {['Google', 'Facebook', 'X (Twitter)'].map((provider, i) => (
-                      <div key={provider} className="flex items-center justify-between p-4 rounded-xl border border-border/50 bg-background/50">
-                        <span className="font-medium">{provider}</span>
-                        {(i === 0 && user?.hasGoogleId) || (i === 1 && user?.hasFacebookId) || (i === 2 && user?.hasTwitterId) ? (
-                          <span className="flex items-center gap-2 text-sm text-green-500 font-medium bg-green-500/10 px-3 py-1 rounded-full"><Check className="w-4 h-4"/> Connected</span>
+                    {[
+                      { label: "Google", connected: user?.hasGoogleId },
+                      { label: "Facebook", connected: user?.hasFacebookId },
+                      { label: "X (Twitter)", connected: user?.hasTwitterId },
+                    ].map(({ label, connected }) => (
+                      <div key={label} className="flex items-center justify-between p-4 rounded-xl border border-border/50 bg-background/50">
+                        <span className="font-medium">{label}</span>
+                        {connected ? (
+                          <span className="flex items-center gap-2 text-sm text-green-500 font-medium bg-green-500/10 px-3 py-1 rounded-full">
+                            <Check className="w-4 h-4" /> Connected
+                          </span>
                         ) : (
                           <button className="px-4 py-1.5 rounded-lg text-sm font-medium border border-border hover:bg-accent transition-colors">Connect</button>
                         )}
@@ -146,43 +192,79 @@ export function SettingsModal({ open, onOpenChange }: SettingsModalProps) {
             {activeTab === "appearance" && (
               <div className="space-y-8">
                 <h3 className="text-2xl font-semibold mb-6">Appearance</h3>
-                
+
                 <div className="space-y-4">
                   <h4 className="font-medium">Theme</h4>
                   <div className="flex gap-4">
-                    {['Light', 'Dark', 'System'].map((theme) => (
-                      <button key={theme} className={cn(
-                        "flex-1 p-4 rounded-2xl border-2 text-center transition-all",
-                        theme === 'Dark' ? "border-primary bg-primary/5" : "border-border/50 hover:border-border"
-                      )}>
-                        <div className={cn("w-12 h-12 mx-auto rounded-full mb-3 shadow-inner", 
-                          theme === 'Light' ? "bg-white" : theme === 'Dark' ? "bg-gray-900" : "bg-gradient-to-r from-white to-gray-900"
-                        )} />
-                        <span className="font-medium text-sm">{theme}</span>
-                      </button>
-                    ))}
+                    {(["Light", "Dark", "System"] as const).map((t) => {
+                      const key = t.toLowerCase() as "light"|"dark"|"system";
+                      return (
+                        <button
+                          key={t}
+                          onClick={() => setTheme(key)}
+                          className={cn(
+                            "flex-1 p-4 rounded-2xl border-2 text-center transition-all",
+                            theme === key ? "border-primary bg-primary/5" : "border-border/50 hover:border-border"
+                          )}
+                        >
+                          <div className={cn("w-12 h-12 mx-auto rounded-full mb-3 shadow-inner",
+                            key === "light" ? "bg-white" : key === "dark" ? "bg-gray-900" : "bg-gradient-to-r from-white to-gray-900"
+                          )} />
+                          <span className="font-medium text-sm">{t}</span>
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
 
                 <div className="space-y-1 pt-4 border-t border-border/50">
-                  <label className="flex items-center justify-between p-4 hover:bg-accent/50 rounded-xl cursor-pointer transition-colors">
-                    <div>
-                      <div className="font-medium">Wrap Long Lines</div>
-                      <div className="text-sm text-muted-foreground">Wrap code blocks instead of scrolling horizontally</div>
-                    </div>
-                    <div className="w-12 h-6 bg-primary rounded-full relative">
-                      <div className="absolute right-1 top-1 w-4 h-4 bg-primary-foreground rounded-full shadow-sm" />
-                    </div>
-                  </label>
-                  <label className="flex items-center justify-between p-4 hover:bg-accent/50 rounded-xl cursor-pointer transition-colors">
-                    <div>
-                      <div className="font-medium">Show Conversation Previews</div>
-                      <div className="text-sm text-muted-foreground">Show previews of recent chats in empty state</div>
-                    </div>
-                    <div className="w-12 h-6 bg-primary rounded-full relative">
-                      <div className="absolute right-1 top-1 w-4 h-4 bg-primary-foreground rounded-full shadow-sm" />
-                    </div>
-                  </label>
+                  {[
+                    { label: "Wrap Long Lines", sub: "Wrap code blocks instead of scrolling horizontally", value: wrapLines, set: setWrapLines },
+                    { label: "Show Conversation Previews", sub: "Show previews of recent chats in empty state", value: showPreviews, set: setShowPreviews },
+                  ].map(({ label, sub, value, set }) => (
+                    <label key={label} className="flex items-center justify-between p-4 hover:bg-accent/50 rounded-xl cursor-pointer transition-colors">
+                      <div>
+                        <div className="font-medium">{label}</div>
+                        <div className="text-sm text-muted-foreground">{sub}</div>
+                      </div>
+                      <button
+                        role="switch"
+                        aria-checked={value}
+                        onClick={() => set(!value)}
+                        className={cn("w-12 h-6 rounded-full relative transition-colors", value ? "bg-primary" : "bg-accent border border-border")}
+                      >
+                        <div className={cn("absolute top-1 w-4 h-4 bg-primary-foreground rounded-full shadow-sm transition-transform", value ? "right-1" : "left-1")} />
+                      </button>
+                    </label>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {activeTab === "behavior" && (
+              <div className="space-y-8">
+                <h3 className="text-2xl font-semibold mb-6">Behavior</h3>
+                <div className="space-y-1">
+                  {[
+                    { label: "Enable Auto Scroll", sub: "Automatically scroll to new messages", value: autoScroll, set: setAutoScroll },
+                    { label: "Require Cmd+Enter To Submit", sub: "Use Cmd+Enter instead of Enter to send messages", value: cmdEnterSubmit, set: setCmdEnterSubmit },
+                    { label: "Hide Thinking Trace", sub: "Hide intermediate reasoning steps from responses", value: hideThinking, set: setHideThinking },
+                  ].map(({ label, sub, value, set }) => (
+                    <label key={label} className="flex items-center justify-between p-4 hover:bg-accent/50 rounded-xl cursor-pointer transition-colors">
+                      <div>
+                        <div className="font-medium">{label}</div>
+                        <div className="text-sm text-muted-foreground">{sub}</div>
+                      </div>
+                      <button
+                        role="switch"
+                        aria-checked={value}
+                        onClick={() => set(!value)}
+                        className={cn("w-12 h-6 rounded-full relative transition-colors", value ? "bg-primary" : "bg-accent border border-border")}
+                      >
+                        <div className={cn("absolute top-1 w-4 h-4 bg-primary-foreground rounded-full shadow-sm transition-transform", value ? "right-1" : "left-1")} />
+                      </button>
+                    </label>
+                  ))}
                 </div>
               </div>
             )}
@@ -192,8 +274,8 @@ export function SettingsModal({ open, onOpenChange }: SettingsModalProps) {
                 <h3 className="text-2xl font-semibold mb-6">Customize</h3>
                 <div className="space-y-3">
                   <label className="font-medium block">Custom Instructions (Persona)</label>
-                  <p className="text-sm text-muted-foreground">What would you like Surge to know about you to provide better responses? How should Surge respond?</p>
-                  <textarea 
+                  <p className="text-sm text-muted-foreground">What would you like Surge to know about you? How should it respond?</p>
+                  <textarea
                     defaultValue={user?.persona || ""}
                     onBlur={handleSavePersona}
                     placeholder="e.g. I am a software developer. Always provide code in TypeScript. Be concise."
@@ -207,16 +289,21 @@ export function SettingsModal({ open, onOpenChange }: SettingsModalProps) {
             {activeTab === "data" && (
               <div className="space-y-8">
                 <h3 className="text-2xl font-semibold mb-6">Data Controls</h3>
-                
+
                 <div className="space-y-1">
                   <label className="flex items-center justify-between p-4 hover:bg-accent/50 rounded-xl cursor-pointer transition-colors">
                     <div>
                       <div className="font-medium">Improve the Model</div>
-                      <div className="text-sm text-muted-foreground">Allow your data to be used to train Surge models</div>
+                      <div className="text-sm text-muted-foreground">Allow your data to be used to improve Surge models</div>
                     </div>
-                    <div className="w-12 h-6 bg-accent rounded-full relative border border-border">
-                      <div className="absolute left-1 top-[3px] w-4 h-4 bg-muted-foreground rounded-full shadow-sm" />
-                    </div>
+                    <button
+                      role="switch"
+                      aria-checked={improveModel}
+                      onClick={() => setImproveModel(!improveModel)}
+                      className={cn("w-12 h-6 rounded-full relative transition-colors", improveModel ? "bg-primary" : "bg-accent border border-border")}
+                    >
+                      <div className={cn("absolute top-1 w-4 h-4 bg-primary-foreground rounded-full shadow-sm transition-transform", improveModel ? "right-1" : "left-1")} />
+                    </button>
                   </label>
                 </div>
 
@@ -230,8 +317,8 @@ export function SettingsModal({ open, onOpenChange }: SettingsModalProps) {
                       </div>
                       <Download className="w-5 h-5 text-muted-foreground" />
                     </button>
-                    
-                    <button 
+
+                    <button
                       onClick={async () => {
                         if (confirm("Are you sure? This cannot be undone.")) {
                           await deleteAllMutation.mutateAsync();
@@ -247,22 +334,6 @@ export function SettingsModal({ open, onOpenChange }: SettingsModalProps) {
                       <Trash2 className="w-5 h-5 text-destructive" />
                     </button>
                   </div>
-                </div>
-              </div>
-            )}
-
-            {(activeTab === "behavior") && (
-              <div className="space-y-8">
-                <h3 className="text-2xl font-semibold mb-6">Behavior</h3>
-                <div className="space-y-1">
-                  {['Enable Auto Scroll', 'Require Cmd+Enter To Submit', 'Hide Thinking Trace'].map(opt => (
-                     <label key={opt} className="flex items-center justify-between p-4 hover:bg-accent/50 rounded-xl cursor-pointer transition-colors">
-                      <div className="font-medium">{opt}</div>
-                      <div className="w-12 h-6 bg-primary rounded-full relative">
-                        <div className="absolute right-1 top-1 w-4 h-4 bg-primary-foreground rounded-full shadow-sm" />
-                      </div>
-                   </label>
-                  ))}
                 </div>
               </div>
             )}

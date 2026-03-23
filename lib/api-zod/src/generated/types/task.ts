@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { TaskModel } from "./taskModel";
+import type { TaskNotificationType } from "./taskNotificationType";
 import type { TaskSchedule } from "./taskSchedule";
 
 export interface Task {
@@ -23,5 +24,6 @@ export interface Task {
   /** @nullable */
   lastResult?: string | null;
   notificationsCount: number;
+  notificationType: TaskNotificationType;
   createdAt: Date;
 }

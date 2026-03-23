@@ -763,6 +763,9 @@ components:
           type: ["string", "null"]
         notificationsCount:
           type: integer
+        notificationType:
+          type: string
+          enum: [in-app, email, none]
         createdAt:
           type: string
           format: date-time
@@ -775,6 +778,7 @@ components:
         - model
         - isActive
         - notificationsCount
+        - notificationType
         - createdAt
 
     CreateTaskBody:
@@ -790,6 +794,9 @@ components:
         model:
           type: string
           enum: [auto, fast, expert, heavy]
+        notificationType:
+          type: string
+          enum: [in-app, email, none]
       required:
         - name
         - prompt
@@ -811,6 +818,9 @@ components:
           enum: [auto, fast, expert, heavy]
         isActive:
           type: boolean
+        notificationType:
+          type: string
+          enum: [in-app, email, none]
 
     TaskNotificationsResponse:
       type: object

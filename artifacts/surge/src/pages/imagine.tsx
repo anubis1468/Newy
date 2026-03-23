@@ -21,6 +21,8 @@ export function ImaginePage() {
   const [generatedVideo, setGeneratedVideo] = useState<string | null>(null);
   const [mode, setMode] = useState<"image"|"video">("image");
   const [ratio, setRatio] = useState("1:1");
+  const [quality, setQuality] = useState<"standard"|"hd">("standard");
+  const [style, setStyle] = useState<"vivid"|"natural"|"anime">("vivid");
 
   const discoverImages = Array.from({ length: 12 }).map((_, i) => 
     `https://image.pollinations.ai/prompt/masterpiece%20digital%20art%20concept?seed=${1000 + i}&width=400&height=400&nologo=true`
@@ -52,7 +54,9 @@ export function ImaginePage() {
       let width = 1024, height = 1024;
       if (ratio === "16:9") { width = 1024; height = 576; }
       if (ratio === "2:3") { width = 768; height = 1152; }
-      const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=${width}&height=${height}&nologo=true&seed=${Math.floor(Math.random() * 10000)}`;
+      const enhance = quality === "hd" ? "&enhance=true" : "";
+      const styleParam = style !== "vivid" ? `&model=${style}` : "";
+      const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=${width}&height=${height}&nologo=true&seed=${Math.floor(Math.random() * 10000)}${enhance}${styleParam}`;
       setGeneratedImage(url);
     }
 
@@ -143,10 +147,28 @@ export function ImaginePage() {
                 <button onClick={() => setMode('image')} className={cn("px-3 py-1 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-colors", mode === 'image' ? "bg-accent text-foreground" : "text-muted-foreground hover:text-foreground")}><ImageIcon className="w-3.5 h-3.5"/> Image</button>
                 <button onClick={() => setMode('video')} className={cn("px-3 py-1 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-colors", mode === 'video' ? "bg-accent text-foreground" : "text-muted-foreground hover:text-foreground")}><Video className="w-3.5 h-3.5"/> Video</button>
               </div>
-              <div className="flex gap-2">
-                {mode === 'image' && ['1:1', '16:9', '2:3'].map(r => (
-                  <button key={r} onClick={() => setRatio(r)} className={cn("px-2 py-1 rounded-md text-xs font-medium border transition-colors", ratio === r ? "bg-primary/10 border-primary text-primary" : "border-border text-muted-foreground hover:bg-accent")}>{r}</button>
-                ))}
+              <div className="flex items-center gap-2 flex-wrap">
+                {mode === 'image' && (
+                  <>
+                    <div className="flex gap-1">
+                      {['1:1', '16:9', '2:3'].map(r => (
+                        <button key={r} onClick={() => setRatio(r)} className={cn("px-2 py-1 rounded-md text-xs font-medium border transition-colors", ratio === r ? "bg-primary/10 border-primary text-primary" : "border-border text-muted-foreground hover:bg-accent")}>{r}</button>
+                      ))}
+                    </div>
+                    <div className="w-px h-4 bg-border/50" />
+                    <div className="flex gap-1">
+                      {(['standard', 'hd'] as const).map(q => (
+                        <button key={q} onClick={() => setQuality(q)} className={cn("px-2 py-1 rounded-md text-xs font-medium border transition-colors capitalize", quality === q ? "bg-primary/10 border-primary text-primary" : "border-border text-muted-foreground hover:bg-accent")}>{q === 'hd' ? 'HD' : 'Standard'}</button>
+                      ))}
+                    </div>
+                    <div className="w-px h-4 bg-border/50" />
+                    <div className="flex gap-1">
+                      {(['vivid', 'natural', 'anime'] as const).map(s => (
+                        <button key={s} onClick={() => setStyle(s)} className={cn("px-2 py-1 rounded-md text-xs font-medium border transition-colors capitalize", style === s ? "bg-primary/10 border-primary text-primary" : "border-border text-muted-foreground hover:bg-accent")}>{s}</button>
+                      ))}
+                    </div>
+                  </>
+                )}
               </div>
             </div>
 

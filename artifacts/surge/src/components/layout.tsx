@@ -1,7 +1,7 @@
 import { ReactNode, useState } from "react";
-import { Link, useLocation } from "wouter";
+import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "@/hooks/use-auth";
-import { useAppContext, AppContextProvider } from "@/hooks/use-app-context";
+import { useAppContext } from "@/hooks/use-app-context";
 import { 
   Search, MessageSquare, Mic, Image as ImageIcon, CalendarClock, 
   Settings, Folder, Book, HelpCircle, LogOut, Sparkles, Zap, Brain, Diamond,
@@ -19,7 +19,7 @@ function AppLayoutInner({ children }: { children: ReactNode }) {
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const { model, setModel, isPrivate, setIsPrivate } = useAppContext();
-  const [location] = useLocation();
+  const location = useLocation();
   const { user, logout } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -69,7 +69,7 @@ function AppLayoutInner({ children }: { children: ReactNode }) {
         </div>
 
         <div className="px-3 py-4 shrink-0">
-          <Link href="/chat" className={cn(
+          <Link to="/chat" className={cn(
             "flex items-center justify-center gap-2 rounded-xl bg-primary text-primary-foreground font-medium transition-all hover:opacity-90 active:scale-[0.98] shadow-sm",
             isSidebarOpen ? "h-11 px-4" : "h-11 w-11 p-0 mx-auto"
           )}>
@@ -82,15 +82,15 @@ function AppLayoutInner({ children }: { children: ReactNode }) {
           {navItems.map((item) => (
             <Link 
               key={item.path} 
-              href={item.path}
+              to={item.path}
               className={cn(
                 "flex items-center gap-3 rounded-lg transition-colors group relative",
                 isSidebarOpen ? "px-3 py-2.5" : "justify-center p-3 mx-auto w-11 h-11",
-                location.startsWith(item.path) ? "bg-accent text-accent-foreground font-medium" : "text-muted-foreground hover:bg-accent/50 hover:text-foreground"
+                location.pathname.startsWith(item.path) ? "bg-accent text-accent-foreground font-medium" : "text-muted-foreground hover:bg-accent/50 hover:text-foreground"
               )}
               title={!isSidebarOpen ? item.label : undefined}
             >
-              <item.icon className={cn("w-5 h-5 shrink-0", location.startsWith(item.path) && "text-primary")} />
+              <item.icon className={cn("w-5 h-5 shrink-0", location.pathname.startsWith(item.path) && "text-primary")} />
               {isSidebarOpen && <span className="truncate">{item.label}</span>}
               {(item.badge ?? 0) > 0 && (
                 <span className={cn(
@@ -110,10 +110,10 @@ function AppLayoutInner({ children }: { children: ReactNode }) {
                 {conversations.slice(0, 10).map((conv: Conversation) => (
                   <Link 
                     key={conv.id} 
-                    href={`/chat/${conv.id}`}
+                    to={`/chat/${conv.id}`}
                     className={cn(
                       "flex items-center w-full px-3 py-2 rounded-lg text-sm text-muted-foreground hover:bg-accent/50 hover:text-foreground transition-colors group truncate",
-                      location === `/chat/${conv.id}` && "bg-accent/50 text-foreground font-medium"
+                      location.pathname === `/chat/${conv.id}` && "bg-accent/50 text-foreground font-medium"
                     )}
                   >
                     <MessageSquare className="w-4 h-4 mr-3 shrink-0 opacity-50 group-hover:opacity-100" />

@@ -166,6 +166,15 @@ export const TaskModel = {
   heavy: "heavy",
 } as const;
 
+export type TaskNotificationType =
+  (typeof TaskNotificationType)[keyof typeof TaskNotificationType];
+
+export const TaskNotificationType = {
+  "in-app": "in-app",
+  email: "email",
+  none: "none",
+} as const;
+
 export interface Task {
   id: number;
   userId: number;
@@ -181,6 +190,7 @@ export interface Task {
   /** @nullable */
   lastResult?: string | null;
   notificationsCount: number;
+  notificationType: TaskNotificationType;
   createdAt: string;
 }
 
@@ -204,11 +214,21 @@ export const CreateTaskBodyModel = {
   heavy: "heavy",
 } as const;
 
+export type CreateTaskBodyNotificationType =
+  (typeof CreateTaskBodyNotificationType)[keyof typeof CreateTaskBodyNotificationType];
+
+export const CreateTaskBodyNotificationType = {
+  "in-app": "in-app",
+  email: "email",
+  none: "none",
+} as const;
+
 export interface CreateTaskBody {
   name: string;
   prompt: string;
   schedule: CreateTaskBodySchedule;
   model: CreateTaskBodyModel;
+  notificationType?: CreateTaskBodyNotificationType;
 }
 
 export type UpdateTaskBodySchedule =
@@ -231,12 +251,22 @@ export const UpdateTaskBodyModel = {
   heavy: "heavy",
 } as const;
 
+export type UpdateTaskBodyNotificationType =
+  (typeof UpdateTaskBodyNotificationType)[keyof typeof UpdateTaskBodyNotificationType];
+
+export const UpdateTaskBodyNotificationType = {
+  "in-app": "in-app",
+  email: "email",
+  none: "none",
+} as const;
+
 export interface UpdateTaskBody {
   name?: string;
   prompt?: string;
   schedule?: UpdateTaskBodySchedule;
   model?: UpdateTaskBodyModel;
   isActive?: boolean;
+  notificationType?: UpdateTaskBodyNotificationType;
 }
 
 export interface TaskNotificationsResponse {

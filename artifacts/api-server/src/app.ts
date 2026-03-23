@@ -99,6 +99,24 @@ app.use("/api/billing/webhook", express.raw({ type: "application/json" }));
 app.use(express.json({ limit: "50mb" }));
 app.use(express.urlencoded({ extended: true, limit: "50mb" }));
 
+// CSRF protection: validate Origin for all mutating requests except Stripe webhook
+const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+app.use((req, res, next) => {
+  if (SAFE_METHODS.has(req.method) || req.path === "/billing/webhook") {
+    return next();
+  }
+  const origin = req.headers.origin;
+  if (!origin) {
+    // Same-origin browser requests (no Origin header) are allowed
+    // Requests from curl/server-side with no origin also allowed
+    return next();
+  }
+  if (allowedOrigins.has(origin)) {
+    return next();
+  }
+  res.status(403).json({ error: "CSRF check failed: origin not allowed" });
+});
+
 app.use("/api", router);
 
 export default app;

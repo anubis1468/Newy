@@ -42,6 +42,7 @@ function formatTask(t: typeof tasksTable.$inferSelect) {
     nextRunAt: t.nextRunAt?.toISOString() ?? null,
     lastResult: t.lastResult ?? null,
     notificationsCount: t.notificationsCount,
+    notificationType: t.notificationType,
     createdAt: t.createdAt.toISOString(),
   };
 }
@@ -66,7 +67,7 @@ router.post("/tasks", async (req, res): Promise<void> => {
     return;
   }
   const user = req.user as User;
-  const { name, prompt, schedule, model = "auto" } = req.body;
+  const { name, prompt, schedule, model = "auto", notificationType = "in-app" } = req.body;
   if (!name || !prompt || !schedule) {
     res.status(400).json({ error: "name, prompt, and schedule are required" });
     return;
@@ -80,6 +81,7 @@ router.post("/tasks", async (req, res): Promise<void> => {
       prompt,
       schedule,
       model,
+      notificationType,
       isActive: true,
       nextRunAt,
     })
@@ -108,6 +110,7 @@ router.patch("/tasks/:id", async (req, res): Promise<void> => {
   }
   if (req.body.model !== undefined) updates.model = req.body.model;
   if (req.body.isActive !== undefined) updates.isActive = req.body.isActive;
+  if (req.body.notificationType !== undefined) updates.notificationType = req.body.notificationType;
 
   const [task] = await db
     .update(tasksTable)
@@ -183,7 +186,7 @@ export async function runDueTasks(): Promise<void> {
       try {
         const pollinationsModel = MODEL_MAP[task.model] ?? "openai";
         const response = await fetch(
-          "https://gen.pollinations.ai/v1/chat/completions",
+          "https://text.pollinations.ai/openai",
           {
             method: "POST",
             headers: { "Content-Type": "application/json" },

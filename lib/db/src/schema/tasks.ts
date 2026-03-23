@@ -24,6 +24,7 @@ export const tasksTable = pgTable("tasks", {
   nextRunAt: timestamp("next_run_at"),
   lastResult: text("last_result"),
   notificationsCount: integer("notifications_count").notNull().default(0),
+  notificationType: text("notification_type").notNull().default("in-app"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 

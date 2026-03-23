@@ -25,7 +25,7 @@ async function streamPollinationsChat(
 ): Promise<string> {
   const pollinationsModel = MODEL_MAP[model] ?? "openai";
 
-  const response = await fetch("https://gen.pollinations.ai/v1/chat/completions", {
+  const response = await fetch("https://text.pollinations.ai/openai", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -33,7 +33,7 @@ async function streamPollinationsChat(
     body: JSON.stringify({
       model: pollinationsModel,
       messages,
-      stream: false,
+      stream: true,
     }),
   });
 
@@ -42,16 +42,43 @@ async function streamPollinationsChat(
     throw new Error(`Pollinations API error: ${response.status} - ${body.slice(0, 200)}`);
   }
 
-  const data = await response.json() as {
-    choices: Array<{ message: { content: string } }>;
-  };
-  const fullContent = data.choices?.[0]?.message?.content ?? "";
+  if (!response.body) {
+    throw new Error("No response body from Pollinations");
+  }
 
-  const chunkSize = 8;
-  for (let i = 0; i < fullContent.length; i += chunkSize) {
-    const chunk = fullContent.slice(i, i + chunkSize);
-    res.write(`data: ${JSON.stringify({ content: chunk })}\n\n`);
-    await new Promise((r) => setTimeout(r, 15));
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let fullContent = "";
+  let buffer = "";
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split("\n");
+    buffer = lines.pop() ?? "";
+
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (!trimmed || !trimmed.startsWith("data:")) continue;
+
+      const payload = trimmed.slice(5).trim();
+      if (payload === "[DONE]") continue;
+
+      try {
+        const parsed = JSON.parse(payload) as {
+          choices?: Array<{ delta?: { content?: string } }>;
+        };
+        const delta = parsed.choices?.[0]?.delta?.content;
+        if (delta) {
+          fullContent += delta;
+          res.write(`data: ${JSON.stringify({ content: delta })}\n\n`);
+        }
+      } catch {
+        // Skip malformed chunks
+      }
+    }
   }
 
   return fullContent;

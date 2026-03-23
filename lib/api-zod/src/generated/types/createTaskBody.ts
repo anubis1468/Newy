@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { CreateTaskBodyModel } from "./createTaskBodyModel";
+import type { CreateTaskBodyNotificationType } from "./createTaskBodyNotificationType";
 import type { CreateTaskBodySchedule } from "./createTaskBodySchedule";
 
 export interface CreateTaskBody {
@@ -13,4 +14,5 @@ export interface CreateTaskBody {
   prompt: string;
   schedule: CreateTaskBodySchedule;
   model: CreateTaskBodyModel;
+  notificationType?: CreateTaskBodyNotificationType;
 }

@@ -1,4 +1,4 @@
-import { Switch, Route, Router as WouterRouter, Redirect } from "wouter";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -27,46 +27,46 @@ function ProtectedRoute({ component: Component }: ProtectedRouteProps) {
       <div className="w-8 h-8 border-4 border-primary border-t-transparent rounded-full animate-spin" />
     </div>
   );
-  if (!user) return <Redirect to="/login" />;
+  if (!user) return <Navigate to="/login" replace />;
 
   return <Component />;
 }
 
-function Router() {
+function AppRoutes() {
   const { user, isLoading } = useAuth();
 
   return (
-    <Switch>
-      <Route path="/login">
-        {user && !isLoading ? <Redirect to="/chat" /> : <AuthPage />}
-      </Route>
+    <Routes>
+      <Route
+        path="/login"
+        element={user && !isLoading ? <Navigate to="/chat" replace /> : <AuthPage />}
+      />
 
-      <Route path="/chat" component={() => <ProtectedRoute component={ChatPage} />} />
-      <Route path="/chat/:id" component={() => <ProtectedRoute component={ChatPage} />} />
-      <Route path="/voice" component={() => <ProtectedRoute component={VoicePage} />} />
-      <Route path="/imagine" component={() => <ProtectedRoute component={ImaginePage} />} />
-      <Route path="/tasks" component={() => <ProtectedRoute component={TasksPage} />} />
+      <Route path="/chat" element={<ProtectedRoute component={ChatPage} />} />
+      <Route path="/chat/:id" element={<ProtectedRoute component={ChatPage} />} />
+      <Route path="/voice" element={<ProtectedRoute component={VoicePage} />} />
+      <Route path="/imagine" element={<ProtectedRoute component={ImaginePage} />} />
+      <Route path="/tasks" element={<ProtectedRoute component={TasksPage} />} />
 
-      <Route path="/">
-        <Redirect to="/chat" />
-      </Route>
-
-      <Route component={NotFound} />
-    </Switch>
+      <Route path="/" element={<Navigate to="/chat" replace />} />
+      <Route path="*" element={<NotFound />} />
+    </Routes>
   );
 }
 
 function App() {
+  const base = import.meta.env.BASE_URL.replace(/\/$/, "") || "/";
+
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
-        <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
+        <BrowserRouter basename={base}>
           <AuthProvider>
             <AppContextProvider>
-              <Router />
+              <AppRoutes />
             </AppContextProvider>
           </AuthProvider>
-        </WouterRouter>
+        </BrowserRouter>
         <Toaster />
       </TooltipProvider>
     </QueryClientProvider>
