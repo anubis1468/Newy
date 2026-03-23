@@ -1,6 +1,7 @@
 import { ReactNode, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/hooks/use-auth";
+import { useAppContext, AppContextProvider } from "@/hooks/use-app-context";
 import { 
   Search, MessageSquare, Mic, Image as ImageIcon, CalendarClock, 
   Settings, Folder, Book, HelpCircle, LogOut, Sparkles, Zap, Brain, Diamond,
@@ -14,11 +15,10 @@ import { motion, AnimatePresence } from "framer-motion";
 const SIDEBAR_WIDTH = 260;
 const SIDEBAR_COLLAPSED_WIDTH = 72;
 
-export function AppLayout({ children }: { children: ReactNode }) {
+function AppLayoutInner({ children }: { children: ReactNode }) {
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
-  const [model, setModel] = useState("auto");
-  const [isPrivate, setIsPrivate] = useState(false);
+  const { model, setModel, isPrivate, setIsPrivate } = useAppContext();
   const [location] = useLocation();
   const { user, logout } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -244,4 +244,8 @@ export function AppLayout({ children }: { children: ReactNode }) {
       <SettingsModal open={isSettingsOpen} onOpenChange={setIsSettingsOpen} />
     </div>
   );
+}
+
+export function AppLayout({ children }: { children: ReactNode }) {
+  return <AppLayoutInner>{children}</AppLayoutInner>;
 }

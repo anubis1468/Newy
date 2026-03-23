@@ -3,6 +3,7 @@ import { Link, useRoute, useLocation } from "wouter";
 import { AppLayout } from "@/components/layout";
 import { useGetConversation, useCreateConversation, Message, getGetConversationQueryKey } from "@workspace/api-client-react";
 import { useChatStream } from "@/hooks/use-chat-stream";
+import { useAppContext } from "@/hooks/use-app-context";
 import { Paperclip, Mic, ArrowUp, X, Sparkles, Code, PenTool, Search as SearchIcon, FileText, Loader2 } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -22,7 +23,7 @@ export function ChatPage() {
   const conversationId = match ? parseInt(params.id, 10) : null;
 
   const [input, setInput] = useState("");
-  const [model] = useState<"auto"|"fast"|"expert"|"heavy">("auto");
+  const { model } = useAppContext();
   const [attachment, setAttachment] = useState<UploadedFile | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -71,36 +72,32 @@ export function ChatPage() {
     }
   };
 
-  const buildMessageContent = (): string => {
-    if (!attachment) return input;
-
-    if (attachment.type === "image") {
-      return `${input}\n\n[Attached image: ${attachment.filename}]\n${attachment.content}`;
-    }
-    if (attachment.type === "text") {
-      const excerpt = attachment.content.slice(0, 8000);
-      return `${input}\n\n[Attached file: ${attachment.filename}]\n\`\`\`\n${excerpt}\n\`\`\``;
-    }
-    return input;
-  };
-
   const handleSend = async () => {
     if ((!input.trim() && !attachment) || isStreaming) return;
-    const text = buildMessageContent();
+
+    const userText = input.trim() || (attachment ? `[File: ${attachment.filename}]` : "");
+    const attachmentImageBase64 = attachment?.type === "image" ? attachment.content : null;
+    const attachmentText = attachment?.type === "text" ? attachment.content.slice(0, 50000) : null;
+
     setInput("");
     setAttachment(null);
 
     let activeId = conversationId;
 
     if (!activeId) {
-      const title = (input || attachment?.filename || "New conversation").slice(0, 40);
+      const title = (input.trim() || attachment?.filename || "New conversation").slice(0, 40);
       const newConv = await createMutation.mutateAsync({ data: { title } });
       activeId = newConv.id;
       setLocation(`/chat/${newConv.id}`, { replace: true });
     }
 
     if (activeId) {
-      await streamMessage(activeId, { content: text, model });
+      await streamMessage(activeId, {
+        content: userText,
+        model,
+        attachmentImageBase64,
+        attachmentText,
+      });
     }
   };
 

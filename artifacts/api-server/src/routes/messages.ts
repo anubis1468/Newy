@@ -100,6 +100,12 @@ router.post("/conversations/:id/messages", async (req: Request, res: Response): 
     return;
   }
 
+  const PAID_MODELS = ["expert", "heavy"];
+  if (PAID_MODELS.includes(model) && user.plan !== "supersurge") {
+    res.status(403).json({ error: "Expert and Heavy models require a SuperSurge subscription" });
+    return;
+  }
+
   const userData = await db
     .select({ persona: usersTable.persona })
     .from(usersTable)
