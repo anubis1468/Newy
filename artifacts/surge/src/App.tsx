@@ -11,6 +11,7 @@ import { ChatPage } from "@/pages/chat";
 import { VoicePage } from "@/pages/voice";
 import { ImaginePage } from "@/pages/imagine";
 import { TasksPage } from "@/pages/tasks";
+import { SearchPage } from "@/pages/search";
 import NotFound from "@/pages/not-found";
 
 const queryClient = new QueryClient();
@@ -47,6 +48,7 @@ function AppRoutes() {
       <Route path="/voice" element={<ProtectedRoute component={VoicePage} />} />
       <Route path="/imagine" element={<ProtectedRoute component={ImaginePage} />} />
       <Route path="/tasks" element={<ProtectedRoute component={TasksPage} />} />
+      <Route path="/search" element={<ProtectedRoute component={SearchPage} />} />
 
       <Route path="/" element={<Navigate to="/chat" replace />} />
       <Route path="*" element={<NotFound />} />

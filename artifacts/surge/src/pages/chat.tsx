@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import { Link, useParams, useNavigate } from "react-router-dom";
 import { AppLayout } from "@/components/layout";
-import { useGetConversation, useCreateConversation, Message, getGetConversationQueryKey } from "@workspace/api-client-react";
+import { useGetConversation, useCreateConversation, useCreateCheckout, Message, getGetConversationQueryKey } from "@workspace/api-client-react";
 import { useAuth } from "@/hooks/use-auth";
 import { useChatStream } from "@/hooks/use-chat-stream";
 import { useAppContext } from "@/hooks/use-app-context";
@@ -27,6 +27,7 @@ export function ChatPage() {
   const { model, setModel, isPrivate, setIsPrivate } = useAppContext();
   const { user } = useAuth();
   const [showUpgradeHint, setShowUpgradeHint] = useState(false);
+  const checkoutMutation = useCreateCheckout();
   const [attachment, setAttachment] = useState<UploadedFile | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -218,7 +219,20 @@ export function ChatPage() {
             <div className="flex items-center gap-3 bg-primary/10 border border-primary/30 text-primary rounded-2xl px-4 py-2.5 text-sm shadow-lg max-w-md">
               <Lock className="w-4 h-4 shrink-0" />
               <span>Expert &amp; Deep Think require <strong>SuperSurge</strong>.</span>
-              <Link to="/settings" onClick={() => setShowUpgradeHint(false)} className="underline font-semibold whitespace-nowrap hover:opacity-80">Upgrade</Link>
+              <button
+                onClick={async () => {
+                  try {
+                    const res = await checkoutMutation.mutateAsync();
+                    window.location.href = res.url;
+                  } catch {
+                    setShowUpgradeHint(false);
+                  }
+                }}
+                disabled={checkoutMutation.isPending}
+                className="underline font-semibold whitespace-nowrap hover:opacity-80 disabled:opacity-60"
+              >
+                {checkoutMutation.isPending ? "Loading..." : "Upgrade"}
+              </button>
               <button onClick={() => setShowUpgradeHint(false)} className="ml-auto shrink-0 hover:opacity-70"><X className="w-4 h-4" /></button>
             </div>
           </div>
