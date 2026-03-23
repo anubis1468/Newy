@@ -8,7 +8,6 @@ import { useCreateConversation } from "@workspace/api-client-react";
 import { useNavigate } from "react-router-dom";
 import { useAppContext } from "@/hooks/use-app-context";
 import { useAuth } from "@/hooks/use-auth";
-
 type ModelChoice = "auto" | "fast" | "expert" | "heavy";
 
 export function VoicePage() {
@@ -27,11 +26,11 @@ export function VoicePage() {
       const newConv = await createMutation.mutateAsync({ 
         data: { title: transcript.slice(0, 60) } 
       });
-      await fetch(`/api/conversations/${newConv.id}/messages`, {
+      fetch(`/api/conversations/${newConv.id}/messages`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ content: transcript, model, isPrivate }),
         credentials: "include",
+        body: JSON.stringify({ content: transcript, model, isPrivate }),
       });
       navigate(`/chat/${newConv.id}`);
     } finally {
@@ -116,7 +115,6 @@ export function VoicePage() {
               </p>
             </div>
 
-            {/* Model + Private Mode controls */}
             <div className="flex items-center justify-center gap-3 mt-6 flex-wrap">
               <div className="relative">
                 <select

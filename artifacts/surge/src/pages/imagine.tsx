@@ -1,6 +1,6 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { AppLayout } from "@/components/layout";
-import { Sparkles, Download, Copy, LayoutTemplate, X, Image as ImageIcon, Video, Wand2, Search as SearchIcon, Loader2 } from "lucide-react";
+import { Sparkles, Download, Copy, LayoutTemplate, X, Image as ImageIcon, Video, Wand2, Search as SearchIcon, Loader2, ImageOff } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { motion, AnimatePresence } from "framer-motion";
 
@@ -12,6 +12,33 @@ const TEMPLATES = [
   { name: "Neon Synthwave", seed: 505 },
   { name: "Minimalist Sketch", seed: 606 },
 ];
+
+function ImageWithFallback({ src, alt, className, loading }: { src: string; alt: string; className?: string; loading?: "lazy" | "eager" }) {
+  const [status, setStatus] = useState<"loading" | "loaded" | "error">("loading");
+  return (
+    <div className="relative w-full h-full">
+      {status === "loading" && (
+        <div className="absolute inset-0 flex items-center justify-center bg-card animate-pulse">
+          <Loader2 className="w-6 h-6 text-muted-foreground animate-spin" />
+        </div>
+      )}
+      {status === "error" && (
+        <div className="absolute inset-0 flex flex-col items-center justify-center bg-card/80 gap-2">
+          <ImageOff className="w-8 h-8 text-muted-foreground" />
+          <span className="text-xs text-muted-foreground">Failed to load</span>
+        </div>
+      )}
+      <img
+        src={src}
+        alt={alt}
+        className={cn(className, status !== "loaded" && "opacity-0")}
+        loading={loading}
+        onLoad={() => setStatus("loaded")}
+        onError={() => setStatus("error")}
+      />
+    </div>
+  );
+}
 
 export function ImaginePage() {
   const [activeTab, setActiveTab] = useState<"discover"|"featured">("discover");
@@ -27,6 +54,7 @@ export function ImaginePage() {
   const [videoDuration, setVideoDuration] = useState<"3s"|"5s"|"10s">("5s");
   const [videoQuality, setVideoQuality] = useState<"480p"|"720p"|"1080p">("720p");
   const [lastPrompt, setLastPrompt] = useState("");
+  const [imageLoading, setImageLoading] = useState(false);
 
   const discoverImages = Array.from({ length: 12 }).map((_, i) => 
     `https://image.pollinations.ai/prompt/masterpiece%20digital%20art%20concept?seed=${1000 + i}&width=400&height=400&nologo=true`
@@ -38,6 +66,7 @@ export function ImaginePage() {
 
     const currentPrompt = prompt.trim();
     setIsGenerating(true);
+    setImageLoading(true);
     setGeneratedImage(null);
     setGeneratedVideo(null);
     setLastPrompt(currentPrompt);
@@ -50,7 +79,7 @@ export function ImaginePage() {
       if (videoRatio === "1:1") { vWidth = Math.round(720 * qualityScale); vHeight = Math.round(720 * qualityScale); }
       const pollinationsVideoUrl = `https://image.pollinations.ai/prompt/${encodedPrompt}?width=${vWidth}&height=${vHeight}&seed=${Math.floor(Math.random() * 10000)}&nologo=true`;
       try {
-        const res = await fetch(`/api/imagine/video?prompt=${encodedPrompt}&ratio=${videoRatio}&duration=${videoDuration}`);
+        const res = await fetch(`/api/imagine/video?prompt=${encodedPrompt}&ratio=${videoRatio}&duration=${videoDuration}`, { credentials: "include" });
         if (res.ok) {
           const data = await res.json() as { url: string };
           setGeneratedVideo(data.url);
@@ -77,7 +106,6 @@ export function ImaginePage() {
   return (
     <AppLayout>
       <div className="h-full flex flex-col relative pb-32">
-        {/* Tabs */}
         <div className="flex justify-center pt-6 pb-2">
           <div className="flex bg-card border border-border/50 rounded-full p-1 shadow-sm">
             <button 
@@ -105,7 +133,7 @@ export function ImaginePage() {
                   {TEMPLATES.map((tpl) => (
                     <div key={tpl.seed} className="snap-center shrink-0 w-72 group cursor-pointer relative">
                       <div className="aspect-[3/4] rounded-2xl overflow-hidden border border-border/50 shadow-xl relative">
-                        <img 
+                        <ImageWithFallback 
                           src={`https://image.pollinations.ai/prompt/${encodeURIComponent(tpl.name)}?seed=${tpl.seed}&width=512&height=768&nologo=true`} 
                           alt={tpl.name}
                           className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
@@ -131,10 +159,10 @@ export function ImaginePage() {
               <div className="animate-in fade-in duration-500">
                 <div className="columns-2 md:columns-3 lg:columns-4 gap-4 space-y-4">
                   {discoverImages.map((src, i) => (
-                    <div key={i} className="break-inside-avoid rounded-2xl overflow-hidden border border-border/30 group relative">
-                      <img src={src} className="w-full h-auto object-cover" loading="lazy" />
+                    <div key={i} className="break-inside-avoid rounded-2xl overflow-hidden border border-border/30 group relative aspect-square">
+                      <ImageWithFallback src={src} alt={`Discover art ${i + 1}`} className="w-full h-full object-cover" loading="lazy" />
                       <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center backdrop-blur-sm">
-                        <button onClick={() => setGeneratedImage(src)} className="w-12 h-12 bg-white/20 rounded-full flex items-center justify-center hover:bg-white/40 transition-colors">
+                        <button onClick={() => { setGeneratedImage(src); setImageLoading(true); }} className="w-12 h-12 bg-white/20 rounded-full flex items-center justify-center hover:bg-white/40 transition-colors">
                           <SearchIcon className="w-5 h-5 text-white" />
                         </button>
                       </div>
@@ -147,11 +175,9 @@ export function ImaginePage() {
           </div>
         </div>
 
-        {/* Floating Input Area */}
         <div className="absolute bottom-6 left-0 right-0 px-4 flex justify-center pointer-events-none">
           <div className="w-full max-w-4xl bg-card border border-border/60 rounded-[2rem] shadow-2xl p-2 pointer-events-auto flex flex-col focus-within:border-primary/50 focus-within:ring-4 focus-within:ring-primary/10 transition-all duration-300">
             
-            {/* Top controls row */}
             <div className="flex items-center justify-between px-4 pt-2 pb-1">
               <div className="flex bg-background rounded-full p-0.5 border border-border/50">
                 <button onClick={() => setMode('image')} className={cn("px-3 py-1 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-colors", mode === 'image' ? "bg-accent text-foreground" : "text-muted-foreground hover:text-foreground")}><ImageIcon className="w-3.5 h-3.5"/> Image</button>
@@ -228,7 +254,6 @@ export function ImaginePage() {
           </div>
         </div>
 
-        {/* Results Modal */}
         <AnimatePresence>
           {(generatedImage || generatedVideo) && (
             <motion.div 
@@ -237,7 +262,7 @@ export function ImaginePage() {
             >
               <div className="relative max-w-5xl w-full h-full flex flex-col items-center justify-center">
                 <button
-                  onClick={() => { setGeneratedImage(null); setGeneratedVideo(null); }}
+                  onClick={() => { setGeneratedImage(null); setGeneratedVideo(null); setImageLoading(false); }}
                   className="absolute top-4 right-4 p-3 bg-card border border-border rounded-full hover:bg-accent transition-colors z-10"
                 >
                   <X className="w-6 h-6" />
@@ -245,7 +270,7 @@ export function ImaginePage() {
                 
                 <motion.div 
                   initial={{ scale: 0.9, y: 20 }} animate={{ scale: 1, y: 0 }}
-                  className="relative rounded-2xl overflow-hidden border border-border/50 shadow-2xl max-h-[80vh] flex items-center justify-center bg-card/50"
+                  className="relative rounded-2xl overflow-hidden border border-border/50 shadow-2xl max-h-[80vh] flex items-center justify-center bg-card/50 min-w-[300px] min-h-[300px]"
                 >
                   {generatedVideo ? (
                     <video
@@ -256,7 +281,20 @@ export function ImaginePage() {
                       loop
                     />
                   ) : (
-                    <img src={generatedImage!} className="max-w-full max-h-full object-contain" />
+                    <>
+                      {imageLoading && (
+                        <div className="absolute inset-0 flex flex-col items-center justify-center gap-3">
+                          <Loader2 className="w-10 h-10 text-primary animate-spin" />
+                          <p className="text-sm text-muted-foreground">Generating image...</p>
+                        </div>
+                      )}
+                      <img 
+                        src={generatedImage!} 
+                        className={cn("max-w-full max-h-full object-contain transition-opacity duration-300", imageLoading ? "opacity-0" : "opacity-100")}
+                        onLoad={() => setImageLoading(false)}
+                        onError={() => setImageLoading(false)}
+                      />
+                    </>
                   )}
                 </motion.div>
 
@@ -294,6 +332,7 @@ export function ImaginePage() {
                       onClick={() => {
                         setGeneratedImage(null);
                         setGeneratedVideo(null);
+                        setImageLoading(false);
                         setPrompt(lastPrompt);
                         document.getElementById("prompt-input")?.focus();
                       }}

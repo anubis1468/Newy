@@ -3,14 +3,15 @@ import { db } from "@workspace/db";
 import { tasksTable, type User } from "@workspace/db/schema";
 import { eq, and } from "drizzle-orm";
 import { logger } from "../lib/logger";
+import { openai } from "@workspace/integrations-openai-ai-server";
 
 const router: IRouter = Router();
 
 const MODEL_MAP: Record<string, string> = {
-  auto: "openai",
-  fast: "mistral",
-  expert: "openai-large",
-  heavy: "deepseek-r1",
+  auto: "gpt-5-mini",
+  fast: "gpt-5-nano",
+  expert: "gpt-5.2",
+  heavy: "gpt-5.2",
 };
 
 function computeNextRun(schedule: string): Date {
@@ -196,21 +197,13 @@ export async function runDueTasks(): Promise<void> {
 
     for (const task of dueTasks) {
       try {
-        const pollinationsModel = MODEL_MAP[task.model] ?? "openai";
-        const response = await fetch(
-          "https://gen.pollinations.ai/v1/chat/completions",
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              model: pollinationsModel,
-              messages: [{ role: "user", content: task.prompt }],
-              stream: false,
-            }),
-          }
-        );
-        const data = await response.json() as { choices?: Array<{ message?: { content?: string } }> };
-        const result = data.choices?.[0]?.message?.content ?? "Task completed.";
+        const openaiModel = MODEL_MAP[task.model] ?? "gpt-5-mini";
+        const completion = await openai.chat.completions.create({
+          model: openaiModel,
+          max_completion_tokens: 2048,
+          messages: [{ role: "user", content: task.prompt }],
+        });
+        const result = completion.choices?.[0]?.message?.content ?? "Task completed.";
 
         await db
           .update(tasksTable)
