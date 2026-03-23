@@ -424,6 +424,153 @@ function SeparatorSection({ props }: { props: Record<string, unknown> }) {
   );
 }
 
+function BlogPostsSection({ props }: { props: Record<string, unknown> }) {
+  const posts = Array.isArray(props.posts) && (props.posts as unknown[]).length > 0
+    ? (props.posts as Array<{ title: string; excerpt?: string; date?: string; author?: string; image?: string; url?: string }>)
+    : [
+        { title: "Getting Started with Surge AI", excerpt: "Learn how to harness the power of AI for your daily workflow.", date: "Mar 2026", author: "Surge Team", url: "#" },
+        { title: "New Models Available", excerpt: "We've added three new state-of-the-art models to the platform.", date: "Feb 2026", author: "Surge Team", url: "#" },
+        { title: "Building with the API", excerpt: "A deep dive into integrating Surge's API into your own apps.", date: "Jan 2026", author: "Surge Team", url: "#" },
+      ];
+
+  return (
+    <section className="py-24 bg-zinc-950">
+      <div className="max-w-6xl mx-auto px-6">
+        <h2 className="text-4xl font-bold text-white text-center mb-4">
+          {str(props.title, "Latest from the Blog")}
+        </h2>
+        <p className="text-zinc-400 text-center mb-14">{str(props.subtitle, "")}</p>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+          {posts.map((post, i) => (
+            <a key={i} href={str(post.url ?? "", "#")} className="group block bg-zinc-900 border border-zinc-800 rounded-2xl overflow-hidden hover:border-violet-500/40 transition-all duration-200">
+              {post.image && (
+                <div className="aspect-video bg-zinc-800 overflow-hidden">
+                  <img src={post.image} alt={post.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+                </div>
+              )}
+              {!post.image && (
+                <div className="aspect-video bg-gradient-to-br from-violet-900/30 to-zinc-900 flex items-center justify-center">
+                  <span className="text-4xl">📝</span>
+                </div>
+              )}
+              <div className="p-6">
+                <div className="flex items-center gap-2 text-xs text-zinc-500 mb-3">
+                  {post.date && <span>{post.date}</span>}
+                  {post.author && <><span>·</span><span>{post.author}</span></>}
+                </div>
+                <h3 className="text-lg font-semibold text-white mb-2 group-hover:text-violet-400 transition-colors line-clamp-2">{post.title}</h3>
+                {post.excerpt && <p className="text-zinc-400 text-sm line-clamp-3">{post.excerpt}</p>}
+              </div>
+            </a>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function TeamSection({ props }: { props: Record<string, unknown> }) {
+  const members = Array.isArray(props.members) && (props.members as unknown[]).length > 0
+    ? (props.members as Array<{ name: string; role?: string; bio?: string; avatar?: string; linkedin?: string; twitter?: string }>)
+    : [
+        { name: "Alex Rivera", role: "CEO & Co-founder", bio: "10+ years in AI research and product development.", avatar: "" },
+        { name: "Jordan Lee", role: "CTO & Co-founder", bio: "Former research scientist at top AI labs.", avatar: "" },
+        { name: "Sam Chen", role: "Head of Design", bio: "Crafting delightful experiences for millions of users.", avatar: "" },
+      ];
+
+  return (
+    <section className="py-24 bg-black">
+      <div className="max-w-6xl mx-auto px-6">
+        <h2 className="text-4xl font-bold text-white text-center mb-4">
+          {str(props.title, "Meet the Team")}
+        </h2>
+        <p className="text-zinc-400 text-center mb-14">{str(props.subtitle, "")}</p>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+          {members.map((member, i) => (
+            <div key={i} className="text-center bg-zinc-900 border border-zinc-800 rounded-2xl p-8 hover:border-violet-500/30 transition-all duration-200">
+              <div className="w-20 h-20 rounded-full mx-auto mb-4 overflow-hidden bg-gradient-to-br from-violet-600 to-indigo-600 flex items-center justify-center">
+                {member.avatar
+                  ? <img src={member.avatar} alt={member.name} className="w-full h-full object-cover" />
+                  : <span className="text-3xl font-bold text-white">{member.name.charAt(0)}</span>
+                }
+              </div>
+              <div className="font-bold text-white text-lg mb-1">{member.name}</div>
+              {member.role && <div className="text-violet-400 text-sm font-medium mb-3">{member.role}</div>}
+              {member.bio && <p className="text-zinc-400 text-sm leading-relaxed">{member.bio}</p>}
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function ImageGridSection({ props }: { props: Record<string, unknown> }) {
+  const images = Array.isArray(props.images) && (props.images as unknown[]).length > 0
+    ? (props.images as Array<{ src: string; alt?: string; caption?: string }>)
+    : [];
+
+  return (
+    <section className="py-24 bg-zinc-950">
+      <div className="max-w-6xl mx-auto px-6">
+        {!!props.title && (
+          <h2 className="text-4xl font-bold text-white text-center mb-4">{str(props.title)}</h2>
+        )}
+        {images.length === 0 ? (
+          <div className="bg-zinc-900 border border-dashed border-zinc-700 rounded-2xl p-16 text-center">
+            <div className="text-5xl mb-4">🖼️</div>
+            <p className="text-zinc-500 text-sm">Add image URLs in the properties panel to populate this gallery.</p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+            {images.map((img, i) => (
+              <div key={i} className="group relative rounded-xl overflow-hidden aspect-square bg-zinc-900 border border-zinc-800">
+                <img src={img.src} alt={img.alt ?? ""} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+                {img.caption && (
+                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent p-4 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+                    <p className="text-white text-sm">{img.caption}</p>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function FooterSection({ props }: { props: Record<string, unknown> }) {
+  const links = Array.isArray(props.links)
+    ? (props.links as Array<{ label: string; url: string }>)
+    : [{ label: "Privacy", url: "#" }, { label: "Terms", url: "#" }, { label: "Contact", url: "#" }];
+
+  return (
+    <footer className="bg-zinc-950 border-t border-zinc-800 py-12 px-6">
+      <div className="max-w-6xl mx-auto">
+        <div className="flex flex-col md:flex-row items-center justify-between gap-6">
+          <div className="text-center md:text-left">
+            <div className="text-white font-bold text-lg mb-1">{str(props.brand, "Surge")}</div>
+            {!!props.tagline && <p className="text-zinc-500 text-sm">{str(props.tagline)}</p>}
+          </div>
+          <nav className="flex flex-wrap gap-6 justify-center">
+            {links.map((link, i) => (
+              <a key={i} href={link.url} className="text-zinc-400 hover:text-white text-sm transition-colors">
+                {link.label}
+              </a>
+            ))}
+          </nav>
+        </div>
+        {!!props.copyright && (
+          <div className="mt-8 pt-6 border-t border-zinc-800 text-center text-zinc-600 text-xs">
+            {str(props.copyright)}
+          </div>
+        )}
+      </div>
+    </footer>
+  );
+}
+
 function GenericSection({ type, props }: { type: string; props: Record<string, unknown> }) {
   return (
     <section className="py-20 bg-zinc-950">
@@ -452,6 +599,10 @@ const SECTION_MAP: Record<string, React.ComponentType<{ props: Record<string, un
   VideoEmbed: VideoEmbedSection,
   Banner: BannerSection,
   Separator: SeparatorSection,
+  BlogPosts: BlogPostsSection,
+  Team: TeamSection,
+  ImageGrid: ImageGridSection,
+  Footer: FooterSection,
 };
 
 export function PageRenderer({ components, className }: { components: PageComponent[]; className?: string }) {

@@ -5,9 +5,18 @@ import { Strategy as FacebookStrategy } from "passport-facebook";
 import { Strategy as TwitterOAuth2Strategy } from "@superfaceai/passport-twitter-oauth2";
 import bcrypt from "bcryptjs";
 import { db } from "@workspace/db";
-import { usersTable } from "@workspace/db/schema";
-import { eq } from "drizzle-orm";
+import { usersTable, adminRolesTable } from "@workspace/db/schema";
+import { count, eq } from "drizzle-orm";
 import { logger } from "./logger";
+
+async function maybeGrantFirstUserSuperAdmin(userId: number): Promise<void> {
+  try {
+    const [{ total }] = await db.select({ total: count() }).from(usersTable);
+    if (Number(total) === 1) {
+      await db.insert(adminRolesTable).values({ userId, role: "super_admin" }).onConflictDoNothing();
+    }
+  } catch (_) {}
+}
 
 passport.serializeUser((user: Express.User, done) => {
   done(null, (user as { id: number }).id);
@@ -112,6 +121,7 @@ if (GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET) {
                 avatarUrl: avatarUrl ?? null,
               })
               .returning();
+            await maybeGrantFirstUserSuperAdmin(user.id);
           }
 
           return done(null, user);
@@ -169,6 +179,7 @@ if (FACEBOOK_APP_ID && FACEBOOK_APP_SECRET) {
                 avatarUrl: avatarUrl ?? null,
               })
               .returning();
+            await maybeGrantFirstUserSuperAdmin(user.id);
           }
 
           return done(null, user);
@@ -226,6 +237,7 @@ if (TWITTER_CLIENT_ID && TWITTER_CLIENT_SECRET) {
                 avatarUrl,
               })
               .returning();
+            await maybeGrantFirstUserSuperAdmin(user.id);
           }
 
           return done(null, user);

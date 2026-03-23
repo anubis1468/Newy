@@ -21,7 +21,6 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { nanoid } from "nanoid";
-import { PageRenderer } from "@/components/page-renderer";
 
 const COMPONENT_LIBRARY = [
   { type: "Hero", label: "Hero", icon: "🦸", description: "Full-width hero with headline and CTA", category: "Layout" },
@@ -38,6 +37,7 @@ const COMPONENT_LIBRARY = [
   { type: "Stats", label: "Stats", icon: "📊", description: "Key statistics display", category: "Commerce" },
   { type: "Newsletter", label: "Newsletter", icon: "📧", description: "Email sign-up form", category: "Commerce" },
   { type: "VideoEmbed", label: "Video", icon: "🎬", description: "Embedded video player", category: "Media" },
+  { type: "Footer", label: "Footer", icon: "🔗", description: "Site footer with links and copyright", category: "Layout" },
 ];
 
 const DEFAULT_PROPS: Record<string, Record<string, unknown>> = {
@@ -55,6 +55,7 @@ const DEFAULT_PROPS: Record<string, Record<string, unknown>> = {
   VideoEmbed: { url: "", headline: "See It in Action", subtext: "" },
   Banner: { text: "🎉 New feature launched — try it now!", ctaLabel: "Learn more", ctaUrl: "#" },
   Separator: { spacing: "py-12", showLine: true, bg: "bg-zinc-950" },
+  Footer: { brand: "Surge", tagline: "AI for everyone.", links: [{ label: "Privacy", url: "#" }, { label: "Terms", url: "#" }], copyright: `© ${new Date().getFullYear()} Surge. All rights reserved.` },
 };
 
 function SectionPreview({ component, darkMode }: { component: ComponentDef; darkMode: boolean }) {
@@ -186,6 +187,84 @@ function SectionPreview({ component, darkMode }: { component: ComponentDef; dark
         <div className={cn("rounded-xl border aspect-video flex items-center justify-center", card)}>
           <div className="text-3xl">▶️</div>
         </div>
+      </div>
+    );
+  }
+  if (component.componentType === "Banner") {
+    return (
+      <div className="py-3 px-6 bg-violet-600 text-center text-xs font-medium text-white truncate">
+        {(props.text as string) || "Announcement banner"}
+      </div>
+    );
+  }
+  if (component.componentType === "Separator") {
+    return (
+      <div className={cn("py-6 px-6 flex items-center justify-center", bg)}>
+        <hr className="flex-1 border-zinc-700" />
+        <span className={cn("px-3 text-xs", muted)}>Separator</span>
+        <hr className="flex-1 border-zinc-700" />
+      </div>
+    );
+  }
+  if (component.componentType === "BlogPosts") {
+    return (
+      <div className={cn("py-8 px-6", bg)}>
+        <div className={cn("font-bold text-center mb-4", text)}>{(props.title as string) || "Blog Posts"}</div>
+        <div className="grid grid-cols-3 gap-2">
+          {["Getting Started", "New Features", "API Guide"].map((t, i) => (
+            <div key={i} className={cn("rounded-lg border p-3", card)}>
+              <div className="text-base mb-1">📝</div>
+              <div className={cn("text-xs font-medium truncate", text)}>{t}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+  if (component.componentType === "Team") {
+    const members = (props.members as Array<{ name: string }>) ?? [];
+    return (
+      <div className={cn("py-8 px-6", bg)}>
+        <div className={cn("font-bold text-center mb-4", text)}>{(props.title as string) || "Team"}</div>
+        <div className="flex gap-3 justify-center">
+          {(members.length > 0 ? members.slice(0, 3) : [{ name: "Alex" }, { name: "Jordan" }, { name: "Sam" }]).map((m, i) => (
+            <div key={i} className="text-center">
+              <div className="w-10 h-10 rounded-full bg-gradient-to-br from-violet-600 to-indigo-600 flex items-center justify-center mx-auto mb-1">
+                <span className="text-white text-sm font-bold">{m.name.charAt(0)}</span>
+              </div>
+              <div className={cn("text-xs truncate", muted)}>{m.name}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+  if (component.componentType === "ImageGrid") {
+    return (
+      <div className={cn("py-8 px-6", bg)}>
+        <div className={cn("font-bold text-center mb-4", text)}>{(props.title as string) || "Gallery"}</div>
+        <div className="grid grid-cols-3 gap-2">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className={cn("aspect-square rounded-lg border flex items-center justify-center", card)}>
+              <span className="text-2xl">🖼️</span>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+  if (component.componentType === "Footer") {
+    return (
+      <div className={cn("py-6 px-8 border-t", darkMode ? "border-zinc-700" : "border-zinc-200", bg)}>
+        <div className="flex items-center justify-between">
+          <div className={cn("font-bold text-sm", text)}>{(props.brand as string) || "Surge"}</div>
+          <div className="flex gap-3">
+            {["Privacy", "Terms"].map((l, i) => (
+              <span key={i} className={cn("text-xs", muted)}>{l}</span>
+            ))}
+          </div>
+        </div>
+        <div className={cn("text-xs mt-2", muted)}>{(props.copyright as string) || "© 2026 Surge."}</div>
       </div>
     );
   }
@@ -704,8 +783,9 @@ export function PageEditor() {
   const [previewKey, setPreviewKey] = useState(0);
   const lastVersionIdRef = useRef<number | null>(null);
 
+  const iframeRef = useRef<HTMLIFrameElement>(null);
   const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
-  const previewUrl = `${BASE}/preview/${pageId}?t=${previewKey}`;
+  const previewUrl = `${BASE}/preview/${pageId}?embed=1&t=${previewKey}`;
 
   useEffect(() => {
     const versionId = pageData?.version?.id ?? null;
@@ -724,6 +804,34 @@ export function PageEditor() {
       setComponents([]);
     }
   }, [pageData]);
+
+  const sendPreviewUpdate = React.useCallback(() => {
+    if (!iframeRef.current?.contentWindow) return;
+    iframeRef.current.contentWindow.postMessage({
+      type: "PREVIEW_UPDATE",
+      components: components.map((c) => ({
+        id: c.id,
+        componentType: c.componentType,
+        sortOrder: c.sortOrder,
+        propsJson: c.propsJson,
+      })),
+    }, "*");
+  }, [components]);
+
+  useEffect(() => {
+    if (!previewMode) return;
+    sendPreviewUpdate();
+  }, [components, previewMode, sendPreviewUpdate]);
+
+  useEffect(() => {
+    const handler = (event: MessageEvent) => {
+      if (event.data?.type === "PREVIEW_READY") {
+        sendPreviewUpdate();
+      }
+    };
+    window.addEventListener("message", handler);
+    return () => window.removeEventListener("message", handler);
+  }, [sendPreviewUpdate]);
 
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
 
@@ -1022,30 +1130,23 @@ export function PageEditor() {
             </div>
 
             {previewMode ? (
-              <div className={cn(
-                "flex-1 overflow-y-auto",
-                previewTheme === "dark" ? "bg-zinc-950" : "bg-white"
-              )}>
+              <div className="flex-1 flex flex-col overflow-hidden bg-zinc-950">
                 <div className={cn(
-                  "mx-auto transition-all duration-300",
-                  deviceMode === "desktop" ? "max-w-full" : deviceMode === "tablet" ? "max-w-2xl" : "max-w-sm"
+                  "flex-1 flex justify-center overflow-hidden",
                 )}>
-                  {components.length === 0 ? (
-                    <div className="flex flex-col items-center justify-center min-h-[60vh] text-center text-zinc-600 py-20">
-                      <div className="text-5xl mb-4">📄</div>
-                      <div className="text-sm font-medium text-zinc-500">No sections yet</div>
-                      <div className="text-xs mt-1">Exit preview and add components from the library</div>
-                    </div>
-                  ) : (
-                    <PageRenderer
-                      components={components.map((c) => ({
-                        id: c.id,
-                        componentType: c.componentType,
-                        sortOrder: c.sortOrder,
-                        propsJson: c.propsJson as Record<string, unknown>,
-                      }))}
+                  <div className={cn(
+                    "w-full h-full transition-all duration-300",
+                    deviceMode === "tablet" ? "max-w-2xl" : deviceMode === "mobile" ? "max-w-sm" : "max-w-full"
+                  )}>
+                    <iframe
+                      ref={iframeRef}
+                      key={previewKey}
+                      src={previewUrl}
+                      title="Page Preview"
+                      className="w-full h-full border-0 rounded-none"
+                      sandbox="allow-scripts allow-same-origin allow-forms"
                     />
-                  )}
+                  </div>
                 </div>
               </div>
             ) : (

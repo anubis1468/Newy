@@ -284,6 +284,7 @@ router.post("/admin/pages/:id/rollback/:versionId", canEdit, async (req, res): P
   const versionId = parseInt(String(req.params.versionId));
   const [version] = await db.select().from(pageVersionsTable).where(eq(pageVersionsTable.id, versionId));
   if (!version) { res.status(404).json({ error: "Version not found" }); return; }
+  if (version.pageId !== pageId) { res.status(400).json({ error: "Version does not belong to this page" }); return; }
   const components = await db.select().from(pageComponentsTable).where(eq(pageComponentsTable.pageVersionId, versionId));
   const user = req.user as User;
   await db.update(pageVersionsTable)
