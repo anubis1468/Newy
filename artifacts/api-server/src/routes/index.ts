@@ -9,6 +9,7 @@ import billingRouter from "./billing";
 import imagineRouter from "./imagine";
 import adminRouter from "./admin";
 import siteSettingsRouter from "./site-settings";
+import pagesRouter from "./pages";
 
 const router: IRouter = Router();
 
@@ -22,5 +23,6 @@ router.use(billingRouter);
 router.use(imagineRouter);
 router.use(adminRouter);
 router.use(siteSettingsRouter);
+router.use(pagesRouter);
 
 export default router;

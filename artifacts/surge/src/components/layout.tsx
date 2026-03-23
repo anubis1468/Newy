@@ -1,11 +1,11 @@
-import { ReactNode, useState } from "react";
+import { ReactNode, useState, useRef } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "@/hooks/use-auth";
 import { useAppContext } from "@/hooks/use-app-context";
 import { 
   Search, MessageSquare, Mic, Image as ImageIcon, CalendarClock, 
   Settings, Folder, Book, HelpCircle, LogOut, Sparkles, Zap, Brain, Diamond,
-  Plus, PanelLeftClose, PanelLeftOpen, ShieldAlert
+  Plus, PanelLeftClose, PanelLeftOpen, ShieldAlert, Flag
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useListConversations, useGetTaskNotifications, getGetTaskNotificationsQueryKey, Conversation, useCreateCheckout } from "@workspace/api-client-react";
@@ -22,6 +22,23 @@ function AppLayoutInner({ children }: { children: ReactNode }) {
   const location = useLocation();
   const { user, logout } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [reportingId, setReportingId] = useState<number | null>(null);
+  const reportedRef = useRef<Set<number>>(new Set());
+
+  const handleReport = async (convId: number) => {
+    if (reportedRef.current.has(convId)) return;
+    try {
+      await fetch(`/api/conversations/${convId}/report`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ reason: "User-submitted report" }),
+      });
+      reportedRef.current.add(convId);
+    } finally {
+      setReportingId(null);
+    }
+  };
 
   const { data: conversations } = useListConversations();
   const { data: notifications } = useGetTaskNotifications({ query: { queryKey: getGetTaskNotificationsQueryKey(), refetchInterval: 60000 } });
@@ -134,17 +151,29 @@ function AppLayoutInner({ children }: { children: ReactNode }) {
               <h4 className="px-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">Recent</h4>
               <div className="space-y-0.5">
                 {conversations.slice(0, 10).map((conv: Conversation) => (
-                  <Link 
-                    key={conv.id} 
-                    to={`/chat/${conv.id}`}
-                    className={cn(
-                      "flex items-center w-full px-3 py-2 rounded-lg text-sm text-muted-foreground hover:bg-accent/50 hover:text-foreground transition-colors group truncate",
-                      location.pathname === `/chat/${conv.id}` && "bg-accent/50 text-foreground font-medium"
-                    )}
-                  >
-                    <MessageSquare className="w-4 h-4 mr-3 shrink-0 opacity-50 group-hover:opacity-100" />
-                    <span className="truncate">{conv.title}</span>
-                  </Link>
+                  <div key={conv.id} className="relative group/conv">
+                    <Link 
+                      to={`/chat/${conv.id}`}
+                      className={cn(
+                        "flex items-center w-full px-3 py-2 rounded-lg text-sm text-muted-foreground hover:bg-accent/50 hover:text-foreground transition-colors group truncate pr-8",
+                        location.pathname === `/chat/${conv.id}` && "bg-accent/50 text-foreground font-medium"
+                      )}
+                    >
+                      <MessageSquare className="w-4 h-4 mr-3 shrink-0 opacity-50 group-hover:opacity-100" />
+                      <span className="truncate">{conv.title}</span>
+                    </Link>
+                    <button
+                      onClick={() => { setReportingId(conv.id); void handleReport(conv.id); }}
+                      disabled={reportingId === conv.id || reportedRef.current.has(conv.id)}
+                      title={reportedRef.current.has(conv.id) ? "Reported" : "Report conversation"}
+                      className={cn(
+                        "absolute right-1 top-1/2 -translate-y-1/2 p-1.5 rounded opacity-0 group-hover/conv:opacity-100 transition-opacity",
+                        reportedRef.current.has(conv.id) ? "text-amber-400" : "text-zinc-500 hover:text-red-400 hover:bg-red-500/10"
+                      )}
+                    >
+                      <Flag className="w-3 h-3" />
+                    </button>
+                  </div>
                 ))}
               </div>
             </div>

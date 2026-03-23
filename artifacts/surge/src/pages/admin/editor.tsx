@@ -1,4 +1,4 @@
-import { useState, useCallback } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { AdminLayout } from "./layout";
 import {
@@ -14,7 +14,7 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import {
   GripVertical, Plus, Trash2, Eye, EyeOff, Save, Upload, Clock, Sparkles,
-  ChevronLeft, ChevronRight, X, Settings, History, Loader2, Wand2
+  ChevronLeft, ChevronRight, X, Settings, History, Loader2, Wand2, AlertCircle, Globe
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
@@ -351,6 +351,98 @@ function AiAssistModal({ component, onApply, onClose }: {
   );
 }
 
+function SeoPanel({ pageId, pageData, onClose }: {
+  pageId: number;
+  pageData: { title: string; description: string; slug: string; ogImageUrl: string | null; isIndexed: boolean } | undefined;
+  onClose: () => void;
+}) {
+  const [title, setTitle] = useState(pageData?.title ?? "");
+  const [description, setDescription] = useState(pageData?.description ?? "");
+  const [ogImage, setOgImage] = useState(pageData?.ogImageUrl ?? "");
+  const [isIndexed, setIsIndexed] = useState(pageData?.isIndexed ?? true);
+  const [saving, setSaving] = useState(false);
+  const { toast } = useToast();
+
+  const handleSave = async () => {
+    setSaving(true);
+    try {
+      const res = await fetch(`/api/admin/pages/${pageId}/settings`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ title, description, ogImageUrl: ogImage || null, isIndexed }),
+      });
+      if (!res.ok) throw new Error("Failed to save");
+      toast({ description: "SEO settings saved" });
+      onClose();
+    } catch {
+      toast({ description: "Failed to save settings", variant: "destructive" });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-end pointer-events-none">
+      <div className="pointer-events-auto w-80 bg-zinc-900 border-l border-zinc-800 h-full shadow-2xl flex flex-col">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-zinc-800">
+          <div className="flex items-center gap-2 text-sm font-semibold text-white">
+            <Globe className="w-4 h-4 text-violet-400" /> SEO & Page Settings
+          </div>
+          <button onClick={onClose} className="text-zinc-500 hover:text-zinc-200 transition-colors">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+        <div className="flex-1 overflow-y-auto p-5 space-y-4">
+          <div>
+            <label className="text-xs text-zinc-400 mb-1 block">Page Title</label>
+            <input value={title} onChange={(e) => setTitle(e.target.value)}
+              className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2 text-sm text-zinc-100 focus:outline-none focus:border-violet-500" />
+            <div className="text-[10px] text-zinc-600 mt-1">{title.length}/60 chars</div>
+          </div>
+          <div>
+            <label className="text-xs text-zinc-400 mb-1 block">Meta Description</label>
+            <textarea value={description} onChange={(e) => setDescription(e.target.value)}
+              rows={3} className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2 text-sm text-zinc-100 focus:outline-none focus:border-violet-500 resize-none" />
+            <div className="text-[10px] text-zinc-600 mt-1">{description.length}/160 chars</div>
+          </div>
+          <div>
+            <label className="text-xs text-zinc-400 mb-1 block">OG Image URL</label>
+            <input value={ogImage} onChange={(e) => setOgImage(e.target.value)}
+              placeholder="https://..." className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2 text-sm text-zinc-100 focus:outline-none focus:border-violet-500" />
+          </div>
+          <div>
+            <label className="text-xs text-zinc-400 mb-1 block">Page Slug</label>
+            <div className="px-3 py-2 bg-zinc-800/50 border border-zinc-700/50 rounded-lg text-sm text-zinc-500 font-mono">
+              {pageData?.slug ?? "/"}
+            </div>
+            <div className="text-[10px] text-zinc-600 mt-1">Slug cannot be changed after creation</div>
+          </div>
+          <div className="flex items-center gap-3 py-2">
+            <button
+              onClick={() => setIsIndexed((v) => !v)}
+              className={cn("relative w-10 h-5 rounded-full transition-colors", isIndexed ? "bg-violet-600" : "bg-zinc-700")}
+            >
+              <div className={cn("absolute top-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform", isIndexed ? "translate-x-5" : "translate-x-0.5")} />
+            </button>
+            <div>
+              <div className="text-sm text-zinc-300">Search Engine Indexing</div>
+              <div className="text-[10px] text-zinc-500">{isIndexed ? "Page will be indexed" : "Page excluded from search"}</div>
+            </div>
+          </div>
+        </div>
+        <div className="p-5 border-t border-zinc-800">
+          <button onClick={handleSave} disabled={saving}
+            className="w-full py-2 text-sm bg-violet-600 hover:bg-violet-500 text-white rounded-lg transition-colors flex items-center justify-center gap-2 disabled:opacity-50">
+            {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+            Save Settings
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function PageEditor() {
   const { id } = useParams<{ id: string }>();
   const pageId = parseInt(id ?? "0");
@@ -368,21 +460,29 @@ export function PageEditor() {
   const [activeId, setActiveId] = useState<string | null>(null);
   const [showVersions, setShowVersions] = useState(false);
   const [showAiAssist, setShowAiAssist] = useState(false);
+  const [showPublishModal, setShowPublishModal] = useState(false);
   const [scheduledAt, setScheduledAt] = useState("");
-  const [initialized, setInitialized] = useState(false);
+  const [showSeo, setShowSeo] = useState(false);
   const [previewMode, setPreviewMode] = useState(false);
+  const lastVersionIdRef = useRef<number | null>(null);
 
-  if (!initialized && pageData?.components) {
-    setComponents(
-      pageData.components.map((c: { componentType: string; sortOrder: number; propsJson: Record<string, unknown> }) => ({
-        id: nanoid(),
-        componentType: c.componentType,
-        sortOrder: c.sortOrder,
-        propsJson: c.propsJson,
-      }))
-    );
-    setInitialized(true);
-  }
+  useEffect(() => {
+    const versionId = pageData?.version?.id ?? null;
+    if (pageData?.components && versionId !== lastVersionIdRef.current) {
+      lastVersionIdRef.current = versionId;
+      setComponents(
+        pageData.components.map((c: { componentType: string; sortOrder: number; propsJson: Record<string, unknown> }) => ({
+          id: nanoid(),
+          componentType: c.componentType,
+          sortOrder: c.sortOrder,
+          propsJson: c.propsJson,
+        }))
+      );
+    } else if (pageData && !pageData.components?.length && lastVersionIdRef.current === null) {
+      lastVersionIdRef.current = 0;
+      setComponents([]);
+    }
+  }, [pageData]);
 
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
 
@@ -425,16 +525,32 @@ export function PageEditor() {
     toast({ description: "Draft saved" });
   };
 
-  const handlePublish = async () => {
-    await publishMut.mutateAsync({ pageId, components, scheduledAt: scheduledAt || undefined });
-    toast({ description: scheduledAt ? "Publication scheduled" : "Page published" });
-  };
-
   const handleRollback = async (versionId: number) => {
     await rollbackMut.mutateAsync({ pageId, versionId });
     toast({ description: "Rolled back to selected version" });
     setShowVersions(false);
-    setInitialized(false);
+    lastVersionIdRef.current = null;
+  };
+
+  const handlePublishWithValidation = () => {
+    const issues: string[] = [];
+    const hasHero = components.some((c) => c.componentType === "Hero");
+    if (components.length === 0) issues.push("Page has no components");
+    if (hasHero) {
+      const hero = components.find((c) => c.componentType === "Hero");
+      if (!hero?.propsJson?.headline) issues.push("Hero headline is empty");
+    }
+    if (issues.length > 0) {
+      setShowPublishModal(true);
+    } else {
+      void handlePublish();
+    }
+  };
+
+  const handlePublish = async () => {
+    await publishMut.mutateAsync({ pageId, components, scheduledAt: scheduledAt || undefined });
+    toast({ description: scheduledAt ? "Publication scheduled" : "Page published" });
+    setShowPublishModal(false);
   };
 
   const selectedComp = components.find((c) => c.id === selectedId);
@@ -458,6 +574,51 @@ export function PageEditor() {
           onApply={(props) => updateProps(selectedComp.id, props)}
           onClose={() => setShowAiAssist(false)}
         />
+      )}
+
+      {showPublishModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
+          <div className="bg-zinc-900 border border-zinc-700 rounded-2xl shadow-2xl max-w-md w-full mx-4 p-6">
+            <h2 className="text-lg font-bold text-white mb-2">Confirm Publish</h2>
+            <p className="text-zinc-400 text-sm mb-4">
+              {components.length === 0
+                ? "This page has no components. Publishing an empty page will clear any existing content."
+                : "Some components may have empty required fields. Publish anyway?"}
+            </p>
+            <div className="space-y-2 mb-5">
+              {components.length === 0 && (
+                <div className="flex items-start gap-2 text-xs text-amber-400 bg-amber-500/10 rounded-lg px-3 py-2">
+                  <AlertCircle className="w-3.5 h-3.5 mt-0.5 shrink-0" /> No components added yet
+                </div>
+              )}
+              {components.find((c) => c.componentType === "Hero" && !c.propsJson?.headline) && (
+                <div className="flex items-start gap-2 text-xs text-amber-400 bg-amber-500/10 rounded-lg px-3 py-2">
+                  <AlertCircle className="w-3.5 h-3.5 mt-0.5 shrink-0" /> Hero headline is empty
+                </div>
+              )}
+              {scheduledAt && (
+                <div className="flex items-start gap-2 text-xs text-blue-400 bg-blue-500/10 rounded-lg px-3 py-2">
+                  <Clock className="w-3.5 h-3.5 mt-0.5 shrink-0" /> Scheduled for {new Date(scheduledAt).toLocaleString()}
+                </div>
+              )}
+            </div>
+            <div className="flex gap-3">
+              <button onClick={() => setShowPublishModal(false)}
+                className="flex-1 px-4 py-2 text-sm border border-zinc-700 text-zinc-400 hover:text-zinc-200 rounded-lg transition-colors">
+                Cancel
+              </button>
+              <button onClick={() => void handlePublish()} disabled={publishMut.isPending}
+                className="flex-1 px-4 py-2 text-sm bg-violet-600 hover:bg-violet-500 text-white rounded-lg transition-colors flex items-center justify-center gap-2 disabled:opacity-50">
+                {publishMut.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
+                Publish Anyway
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showSeo && (
+        <SeoPanel pageId={pageId} pageData={pageData} onClose={() => setShowSeo(false)} />
       )}
 
       <div className="flex flex-col h-[calc(100vh-113px)]">
@@ -491,7 +652,12 @@ export function PageEditor() {
               {saveDraftMut.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
               Draft
             </button>
-            <button onClick={handlePublish} disabled={publishMut.isPending}
+            <button onClick={() => setShowSeo(!showSeo)}
+              className={cn("flex items-center gap-1.5 px-3 py-1.5 text-sm border rounded-lg transition-colors",
+                showSeo ? "border-violet-500 text-violet-400 bg-violet-500/10" : "border-zinc-700 text-zinc-400 hover:border-zinc-600")}>
+              <Settings className="w-3.5 h-3.5" /> SEO
+            </button>
+            <button onClick={handlePublishWithValidation} disabled={publishMut.isPending}
               className="flex items-center gap-1.5 px-4 py-1.5 text-sm bg-violet-600 hover:bg-violet-500 text-white rounded-lg transition-colors disabled:opacity-50">
               {publishMut.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
               Publish

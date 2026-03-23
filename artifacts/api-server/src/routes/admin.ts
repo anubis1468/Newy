@@ -153,6 +153,29 @@ router.post("/admin/users/:id/ban", isSuperAdmin, async (req, res): Promise<void
   res.json({ success: true });
 });
 
+router.post("/admin/pages", canEdit, async (req, res): Promise<void> => {
+  const user = req.user as User;
+  const { slug, title, description } = req.body;
+  if (!slug || !title) { res.status(400).json({ error: "slug and title are required" }); return; }
+  const [existing] = await db.select().from(pagesTable).where(eq(pagesTable.slug, slug));
+  if (existing) { res.status(409).json({ error: "Page with this slug already exists" }); return; }
+  const [page] = await db.insert(pagesTable).values({ slug, title, description: description ?? "" }).returning();
+  res.status(201).json(page);
+});
+
+router.patch("/admin/pages/:id/settings", canEdit, async (req, res): Promise<void> => {
+  const pageId = parseInt(String(req.params.id));
+  const { title, description, ogImageUrl, isIndexed } = req.body;
+  const update: Partial<typeof pagesTable.$inferInsert> = {};
+  if (title !== undefined) update.title = title;
+  if (description !== undefined) update.description = description;
+  if (ogImageUrl !== undefined) update.ogImageUrl = ogImageUrl;
+  if (isIndexed !== undefined) update.isIndexed = isIndexed;
+  const [page] = await db.update(pagesTable).set(update).where(eq(pagesTable.id, pageId)).returning();
+  if (!page) { res.status(404).json({ error: "Page not found" }); return; }
+  res.json(page);
+});
+
 router.get("/admin/pages", canEdit, async (_req, res): Promise<void> => {
   const pages = await db.select().from(pagesTable).orderBy(pagesTable.slug);
   const versions = await db
@@ -221,6 +244,11 @@ router.post("/admin/pages/:id/publish", canEdit, async (req, res): Promise<void>
   const user = req.user as User;
   const { components, scheduledAt } = req.body as { components: Array<{ componentType: string; sortOrder: number; propsJson: Record<string, unknown> }>; scheduledAt?: string };
   const status = scheduledAt ? "scheduled" : "published";
+  if (!scheduledAt) {
+    await db.update(pageVersionsTable)
+      .set({ status: "draft" })
+      .where(and(eq(pageVersionsTable.pageId, pageId), eq(pageVersionsTable.status, "published")));
+  }
   const [version] = await db.insert(pageVersionsTable).values({
     pageId,
     contentJson: components ?? [],
@@ -364,6 +392,8 @@ router.post("/admin/moderation/flags/:id/action", isSuperAdmin, async (req, res)
   } else if (action === "delete_conversation") {
     const [flag] = await db.select().from(moderationFlagsTable).where(eq(moderationFlagsTable.id, flagId));
     if (flag) await db.delete(conversationsTable).where(eq(conversationsTable.id, flag.conversationId));
+    await db.update(moderationFlagsTable).set({ status: "actioned" }).where(eq(moderationFlagsTable.id, flagId));
+  } else if (action === "warn_user") {
     await db.update(moderationFlagsTable).set({ status: "actioned" }).where(eq(moderationFlagsTable.id, flagId));
   } else if (action === "ban_user") {
     const [flag] = await db.select({ conversationId: moderationFlagsTable.conversationId }).from(moderationFlagsTable).where(eq(moderationFlagsTable.id, flagId));

@@ -3,6 +3,7 @@ import { db } from "@workspace/db";
 import {
   conversationsTable,
   messagesTable,
+  moderationFlagsTable,
   type User,
 } from "@workspace/db/schema";
 import { eq, and, desc } from "drizzle-orm";
@@ -112,6 +113,26 @@ router.get("/conversations/:id", async (req, res): Promise<void> => {
       createdAt: m.createdAt.toISOString(),
     })),
   });
+});
+
+router.post("/conversations/:id/report", async (req, res): Promise<void> => {
+  if (!req.isAuthenticated() || !req.user) {
+    res.status(401).json({ error: "Not authenticated" });
+    return;
+  }
+  const user = req.user as User;
+  const id = parseInt(String(req.params.id), 10);
+  if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
+  const [conv] = await db.select().from(conversationsTable)
+    .where(and(eq(conversationsTable.id, id), eq(conversationsTable.userId, user.id)));
+  if (!conv) { res.status(404).json({ error: "Conversation not found" }); return; }
+  const { reason } = req.body;
+  await db.insert(moderationFlagsTable).values({
+    conversationId: id,
+    reason: reason ?? "User-submitted report",
+    status: "pending",
+  });
+  res.json({ success: true });
 });
 
 router.delete("/conversations/:id", async (req, res): Promise<void> => {

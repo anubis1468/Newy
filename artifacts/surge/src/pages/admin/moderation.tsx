@@ -21,6 +21,7 @@ export function AdminModeration() {
       dismiss: "Flag dismissed",
       delete_conversation: "Conversation deleted",
       ban_user: "User banned",
+      warn_user: "User warned",
     };
     await actionMut.mutateAsync({ flagId, action });
     toast({ description: labels[action] ?? "Action taken" });
@@ -108,6 +109,13 @@ export function AdminModeration() {
                               title="Delete conversation"
                             >
                               <Trash2 className="w-3.5 h-3.5" /> Delete
+                            </button>
+                            <button
+                              onClick={() => handleAction(flag.id, "warn_user")}
+                              className="flex items-center gap-1 px-2 py-1 text-xs text-amber-400 hover:bg-amber-500/10 rounded transition-colors"
+                              title="Warn user"
+                            >
+                              <AlertTriangle className="w-3.5 h-3.5" /> Warn
                             </button>
                             <button
                               onClick={() => handleAction(flag.id, "ban_user")}
