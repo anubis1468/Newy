@@ -246,7 +246,7 @@ router.post("/admin/pages/:id/publish", canEdit, async (req, res): Promise<void>
   const status = scheduledAt ? "scheduled" : "published";
   if (!scheduledAt) {
     await db.update(pageVersionsTable)
-      .set({ status: "draft" })
+      .set({ status: "archived" })
       .where(and(eq(pageVersionsTable.pageId, pageId), eq(pageVersionsTable.status, "published")));
   }
   const [version] = await db.insert(pageVersionsTable).values({
@@ -270,11 +270,15 @@ router.post("/admin/pages/:id/publish", canEdit, async (req, res): Promise<void>
 });
 
 router.post("/admin/pages/:id/rollback/:versionId", canEdit, async (req, res): Promise<void> => {
+  const pageId = parseInt(String(req.params.id));
   const versionId = parseInt(String(req.params.versionId));
   const [version] = await db.select().from(pageVersionsTable).where(eq(pageVersionsTable.id, versionId));
   if (!version) { res.status(404).json({ error: "Version not found" }); return; }
   const components = await db.select().from(pageComponentsTable).where(eq(pageComponentsTable.pageVersionId, versionId));
   const user = req.user as User;
+  await db.update(pageVersionsTable)
+    .set({ status: "archived" })
+    .where(and(eq(pageVersionsTable.pageId, pageId), eq(pageVersionsTable.status, "published")));
   const [newVersion] = await db.insert(pageVersionsTable).values({
     pageId: version.pageId,
     contentJson: version.contentJson,
@@ -291,18 +295,6 @@ router.post("/admin/pages/:id/rollback/:versionId", canEdit, async (req, res): P
       }))
     );
   }
-  res.json({ success: true });
-});
-
-router.patch("/admin/pages/:id/settings", canEdit, async (req, res): Promise<void> => {
-  const pageId = parseInt(String(req.params.id));
-  const { title, description, ogImageUrl, isIndexed } = req.body;
-  const updates: Partial<typeof pagesTable.$inferInsert> = {};
-  if (title !== undefined) updates.title = title;
-  if (description !== undefined) updates.description = description;
-  if (ogImageUrl !== undefined) updates.ogImageUrl = ogImageUrl;
-  if (isIndexed !== undefined) updates.isIndexed = isIndexed;
-  await db.update(pagesTable).set(updates).where(eq(pagesTable.id, pageId));
   res.json({ success: true });
 });
 

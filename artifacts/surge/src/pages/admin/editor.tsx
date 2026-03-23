@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { AdminLayout } from "./layout";
 import {
@@ -6,7 +6,8 @@ import {
   usePublishPage, useRollbackVersion, type ComponentDef
 } from "@/hooks/use-admin";
 import {
-  DndContext, closestCenter, DragEndEvent, DragOverlay, DragStartEvent, useSensor, useSensors, PointerSensor
+  DndContext, closestCenter, DragEndEvent, DragOverlay, DragStartEvent, useSensor, useSensors, PointerSensor,
+  useDraggable, useDroppable
 } from "@dnd-kit/core";
 import {
   SortableContext, verticalListSortingStrategy, useSortable, arrayMove
@@ -14,7 +15,8 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import {
   GripVertical, Plus, Trash2, Eye, EyeOff, Save, Upload, Clock, Sparkles,
-  ChevronLeft, ChevronRight, X, Settings, History, Loader2, Wand2, AlertCircle, Globe
+  ChevronLeft, ChevronRight, X, Settings, History, Loader2, Wand2, AlertCircle, Globe,
+  Monitor, Tablet, Smartphone, Sun, Moon
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
@@ -50,57 +52,213 @@ const DEFAULT_PROPS: Record<string, Record<string, unknown>> = {
   VideoEmbed: { url: "https://www.youtube.com/embed/dQw4w9WgXcQ", title: "Featured Video" },
 };
 
-function ComponentThumbnail({ component }: { component: ComponentDef }) {
-  const libItem = COMPONENT_LIBRARY.find((c) => c.type === component.componentType);
+function SectionPreview({ component, darkMode }: { component: ComponentDef; darkMode: boolean }) {
   const props = component.propsJson;
+  const bg = darkMode ? "bg-zinc-950" : "bg-white";
+  const text = darkMode ? "text-white" : "text-zinc-900";
+  const muted = darkMode ? "text-zinc-400" : "text-zinc-500";
+  const card = darkMode ? "bg-zinc-800 border-zinc-700" : "bg-zinc-50 border-zinc-200";
+
+  if (component.componentType === "Hero") {
+    return (
+      <div className={cn("py-10 px-8 text-center", bg)}>
+        <div className="text-2xl font-extrabold tracking-tight mb-2 line-clamp-2" style={{ color: darkMode ? "#fff" : "#09090b" }}>
+          {(props.headline as string) || "Your Headline Here"}
+        </div>
+        <div className={cn("text-sm mb-5 line-clamp-2", muted)}>
+          {(props.subheadline as string) || "Your subheadline goes here."}
+        </div>
+        <div className="flex justify-center gap-2">
+          <div className="px-4 py-1.5 bg-violet-600 text-white text-xs rounded-lg">{(props.ctaText as string) || "Get Started"}</div>
+        </div>
+      </div>
+    );
+  }
+  if (component.componentType === "Features") {
+    const items = (props.items as string[]) ?? ["Feature 1", "Feature 2", "Feature 3"];
+    return (
+      <div className={cn("py-8 px-6", bg)}>
+        <div className={cn("text-center font-bold mb-5", text)}>{(props.title as string) || "Features"}</div>
+        <div className="grid grid-cols-3 gap-2">
+          {items.slice(0, 6).map((item, i) => (
+            <div key={i} className={cn("rounded-lg p-3 border text-xs", card)}>
+              <div className="text-base mb-1">✨</div>
+              <div className={cn("font-medium truncate", text)}>{item}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+  if (component.componentType === "Pricing") {
+    const plans = (props.plans as Array<{ name: string; price: string }>) ?? [];
+    return (
+      <div className={cn("py-8 px-6", bg)}>
+        <div className={cn("text-center font-bold mb-5", text)}>{(props.title as string) || "Pricing"}</div>
+        <div className="flex gap-3 justify-center">
+          {plans.slice(0, 3).map((plan, i) => (
+            <div key={i} className={cn("flex-1 rounded-xl border p-4 text-center", card, i === 1 ? "ring-2 ring-violet-500" : "")}>
+              <div className={cn("text-xs font-semibold mb-1", muted)}>{plan.name}</div>
+              <div className={cn("text-lg font-bold", text)}>{plan.price}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+  if (component.componentType === "Testimonials") {
+    const items = (props.items as Array<{ name: string; text: string }>) ?? [];
+    return (
+      <div className={cn("py-8 px-6", bg)}>
+        <div className={cn("text-center font-bold mb-5", text)}>{(props.title as string) || "Testimonials"}</div>
+        <div className="grid grid-cols-2 gap-3">
+          {items.slice(0, 2).map((t, i) => (
+            <div key={i} className={cn("rounded-xl border p-3", card)}>
+              <div className={cn("text-xs italic mb-2", muted)}>"{t.text}"</div>
+              <div className={cn("text-xs font-semibold", text)}>— {t.name}</div>
+            </div>
+          ))}
+          {items.length === 0 && <div className={cn("col-span-2 text-center text-xs py-3", muted)}>Add testimonials in properties panel</div>}
+        </div>
+      </div>
+    );
+  }
+  if (component.componentType === "CTA") {
+    return (
+      <div className={cn("py-10 px-8 text-center rounded-xl mx-4", darkMode ? "bg-violet-900/30" : "bg-violet-50")}>
+        <div className={cn("text-lg font-bold mb-3", text)}>{(props.headline as string) || "Ready to get started?"}</div>
+        <div className="inline-block px-5 py-2 bg-violet-600 text-white text-xs rounded-lg">{(props.ctaText as string) || "Get Started"}</div>
+      </div>
+    );
+  }
+  if (component.componentType === "FAQ") {
+    const items = (props.items as Array<{ q: string; a: string }>) ?? [];
+    return (
+      <div className={cn("py-8 px-6", bg)}>
+        <div className={cn("font-bold mb-4", text)}>{(props.title as string) || "FAQs"}</div>
+        <div className="space-y-2">
+          {items.slice(0, 3).map((item, i) => (
+            <div key={i} className={cn("border rounded-lg p-3", card)}>
+              <div className={cn("text-xs font-semibold", text)}>{item.q}</div>
+            </div>
+          ))}
+          {items.length === 0 && <div className={cn("text-xs", muted)}>Add FAQ items in properties</div>}
+        </div>
+      </div>
+    );
+  }
+  if (component.componentType === "Newsletter") {
+    return (
+      <div className={cn("py-10 px-8 text-center", bg)}>
+        <div className={cn("font-bold mb-2", text)}>{(props.title as string) || "Stay Updated"}</div>
+        <div className="flex gap-2 max-w-xs mx-auto mt-4">
+          <div className={cn("flex-1 border rounded-lg px-3 py-1.5 text-xs", card, muted)}>{(props.placeholder as string) || "your@email.com"}</div>
+          <div className="px-3 py-1.5 bg-violet-600 text-white text-xs rounded-lg">Subscribe</div>
+        </div>
+      </div>
+    );
+  }
+  if (component.componentType === "Stats") {
+    const items = (props.items as Array<{ label: string; value: string }>) ?? [];
+    return (
+      <div className={cn("py-8 px-6", bg)}>
+        <div className="flex gap-6 justify-center flex-wrap">
+          {items.slice(0, 4).map((s, i) => (
+            <div key={i} className="text-center">
+              <div className={cn("text-2xl font-extrabold", text)}>{s.value}</div>
+              <div className={cn("text-xs", muted)}>{s.label}</div>
+            </div>
+          ))}
+          {items.length === 0 && <div className={cn("text-xs", muted)}>Add stats in properties</div>}
+        </div>
+      </div>
+    );
+  }
+  if (component.componentType === "VideoEmbed") {
+    return (
+      <div className={cn("py-8 px-6", bg)}>
+        <div className={cn("text-center font-bold mb-3", text)}>{(props.title as string) || "Featured Video"}</div>
+        <div className={cn("rounded-xl border aspect-video flex items-center justify-center", card)}>
+          <div className="text-3xl">▶️</div>
+        </div>
+      </div>
+    );
+  }
+  const libItem = COMPONENT_LIBRARY.find((c) => c.type === component.componentType);
   return (
-    <div className="bg-zinc-800/50 rounded-lg p-4 border border-zinc-700/50 text-xs">
-      <div className="text-lg mb-1">{libItem?.icon ?? "📦"}</div>
-      {component.componentType === "Hero" && (
-        <div>
-          <div className="font-bold text-zinc-200 truncate">{(props.headline as string) || "Hero"}</div>
-          <div className="text-zinc-400 truncate text-[11px]">{(props.subheadline as string) || ""}</div>
-        </div>
-      )}
-      {component.componentType === "Features" && (
-        <div>
-          <div className="font-medium text-zinc-300">{(props.title as string) || "Features"}</div>
-          <div className="text-zinc-500">{(props.items as string[])?.length ?? 0} items</div>
-        </div>
-      )}
-      {component.componentType === "Pricing" && (
-        <div>
-          <div className="font-medium text-zinc-300">{(props.title as string) || "Pricing"}</div>
-          <div className="text-zinc-500">{(props.plans as unknown[])?.length ?? 0} plans</div>
-        </div>
-      )}
-      {!["Hero", "Features", "Pricing"].includes(component.componentType) && (
-        <div className="font-medium text-zinc-300">{libItem?.label ?? component.componentType}</div>
-      )}
+    <div className={cn("py-10 px-8 text-center", bg)}>
+      <div className="text-3xl mb-2">{libItem?.icon ?? "📦"}</div>
+      <div className={cn("font-semibold", text)}>{libItem?.label ?? component.componentType}</div>
+      <div className={cn("text-xs mt-1", muted)}>{libItem?.description}</div>
     </div>
   );
 }
 
-function SortableCard({ component, isSelected, onSelect, onRemove }: {
+function CanvasDropZone({ children }: { children: React.ReactNode }) {
+  const { setNodeRef, isOver } = useDroppable({ id: "canvas-drop-zone" });
+  return (
+    <div
+      ref={setNodeRef}
+      className={cn("min-h-full transition-colors duration-200", isOver && "ring-2 ring-violet-500/40 ring-inset")}
+    >
+      {children}
+    </div>
+  );
+}
+
+function LibraryDraggable({ item }: { item: typeof COMPONENT_LIBRARY[number] }) {
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: `library-${item.type}` });
+  return (
+    <div
+      ref={setNodeRef}
+      {...attributes}
+      {...listeners}
+      className={cn(
+        "flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm text-zinc-300 hover:bg-zinc-800 hover:text-zinc-100 transition-colors cursor-grab active:cursor-grabbing group",
+        isDragging && "opacity-40"
+      )}
+      title={item.description}
+    >
+      <span className="text-base shrink-0">{item.icon}</span>
+      <span className="flex-1 text-xs">{item.label}</span>
+      <GripVertical className="w-3 h-3 text-zinc-600 group-hover:text-violet-400 transition-colors shrink-0" />
+    </div>
+  );
+}
+
+function SortableCard({ component, isSelected, onSelect, onRemove, darkMode }: {
   component: ComponentDef;
   isSelected: boolean;
   onSelect: () => void;
   onRemove: () => void;
+  darkMode: boolean;
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: component.id });
+  const libItem = COMPONENT_LIBRARY.find((c) => c.type === component.componentType);
 
   return (
     <div
       ref={setNodeRef}
-      style={{ transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.4 : 1 }}
+      style={{ transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.3 : 1 }}
       className={cn(
-        "relative group rounded-xl border-2 cursor-pointer transition-all",
-        isSelected ? "border-violet-500" : "border-transparent hover:border-zinc-600"
+        "relative group rounded-xl border-2 cursor-pointer transition-all overflow-hidden",
+        isSelected ? "border-violet-500 ring-1 ring-violet-500/20" : "border-transparent hover:border-zinc-600"
       )}
       onClick={onSelect}
     >
-      <div className="absolute left-2 top-1/2 -translate-y-1/2 z-10 opacity-0 group-hover:opacity-100 cursor-grab active:cursor-grabbing text-zinc-500" {...attributes} {...listeners}>
-        <GripVertical className="w-4 h-4" />
+      {/* Section type label */}
+      <div className="absolute left-2 top-2 z-10 flex items-center gap-1.5">
+        <div
+          {...attributes}
+          {...listeners}
+          className="opacity-0 group-hover:opacity-100 cursor-grab active:cursor-grabbing text-zinc-400 hover:text-zinc-100 transition-opacity p-0.5"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <GripVertical className="w-4 h-4" />
+        </div>
+        <span className="bg-zinc-900/80 border border-zinc-700/50 text-zinc-400 text-[10px] px-1.5 py-0.5 rounded font-mono opacity-0 group-hover:opacity-100 transition-opacity">
+          {libItem?.icon} {libItem?.label ?? component.componentType}
+        </span>
       </div>
       <button
         onClick={(e) => { e.stopPropagation(); onRemove(); }}
@@ -108,9 +266,7 @@ function SortableCard({ component, isSelected, onSelect, onRemove }: {
       >
         <X className="w-3 h-3" />
       </button>
-      <div className="pl-7 pr-8">
-        <ComponentThumbnail component={component} />
-      </div>
+      <SectionPreview component={component} darkMode={darkMode} />
     </div>
   );
 }
@@ -464,6 +620,8 @@ export function PageEditor() {
   const [scheduledAt, setScheduledAt] = useState("");
   const [showSeo, setShowSeo] = useState(false);
   const [previewMode, setPreviewMode] = useState(false);
+  const [deviceMode, setDeviceMode] = useState<"desktop" | "tablet" | "mobile">("desktop");
+  const [previewTheme, setPreviewTheme] = useState<"dark" | "light">("dark");
   const lastVersionIdRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -491,6 +649,28 @@ export function PageEditor() {
   const handleDragEnd = (event: DragEndEvent) => {
     const { active, over } = event;
     setActiveId(null);
+    const activeId = String(active.id);
+    if (activeId.startsWith("library-")) {
+      const type = activeId.replace("library-", "");
+      const newComp: ComponentDef = {
+        id: nanoid(),
+        componentType: type,
+        sortOrder: components.length,
+        propsJson: DEFAULT_PROPS[type] ?? {},
+      };
+      if (over && !String(over.id).startsWith("library-")) {
+        const insertIdx = components.findIndex((c) => c.id === over.id);
+        setComponents((prev) => {
+          const next = [...prev];
+          next.splice(insertIdx >= 0 ? insertIdx : next.length, 0, newComp);
+          return next.map((c, i) => ({ ...c, sortOrder: i }));
+        });
+      } else {
+        setComponents((prev) => [...prev, { ...newComp, sortOrder: prev.length }]);
+      }
+      setSelectedId(newComp.id);
+      return;
+    }
     if (over && active.id !== over.id) {
       setComponents((items) => {
         const oldIdx = items.findIndex((i) => i.id === active.id);
@@ -665,25 +845,32 @@ export function PageEditor() {
           </div>
         </div>
 
+        <DndContext
+          sensors={sensors}
+          collisionDetection={closestCenter}
+          onDragStart={handleDragStart}
+          onDragEnd={handleDragEnd}
+        >
         <div className="flex gap-4 flex-1 min-h-0">
           {/* Left: Component Library */}
           {!previewMode && (
             <div className="w-52 shrink-0 bg-zinc-900 border border-zinc-800 rounded-xl flex flex-col overflow-hidden">
               <div className="px-4 py-3 border-b border-zinc-800">
                 <div className="text-xs font-semibold text-zinc-400 uppercase tracking-wider">Components</div>
+                <div className="text-[10px] text-zinc-600 mt-0.5">Drag onto canvas or click +</div>
               </div>
-              <div className="flex-1 overflow-y-auto p-2 space-y-1">
+              <div className="flex-1 overflow-y-auto p-2 space-y-0.5">
                 {COMPONENT_LIBRARY.map((item) => (
-                  <button
-                    key={item.type}
-                    onClick={() => addComponent(item.type)}
-                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm text-zinc-300 hover:bg-zinc-800 hover:text-zinc-100 transition-colors text-left group"
-                    title={item.description}
-                  >
-                    <span className="text-base">{item.icon}</span>
-                    <span className="flex-1 text-xs">{item.label}</span>
-                    <Plus className="w-3 h-3 text-zinc-600 group-hover:text-violet-400 transition-colors" />
-                  </button>
+                  <div key={item.type} className="relative group/lib">
+                    <LibraryDraggable item={item} />
+                    <button
+                      onClick={() => addComponent(item.type)}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 w-5 h-5 rounded bg-violet-600/20 text-violet-400 hover:bg-violet-600/40 items-center justify-center hidden group-hover/lib:flex transition-all"
+                      title={`Add ${item.label}`}
+                    >
+                      <Plus className="w-3 h-3" />
+                    </button>
+                  </div>
                 ))}
               </div>
             </div>
@@ -692,46 +879,70 @@ export function PageEditor() {
           {/* Center: Canvas */}
           <div className="flex-1 bg-zinc-900 border border-zinc-800 rounded-xl flex flex-col overflow-hidden">
             <div className="px-4 py-3 border-b border-zinc-800 flex items-center justify-between">
-              <div className="text-xs text-zinc-500">{components.length} component{components.length !== 1 ? "s" : ""}</div>
-              <div className="text-xs text-zinc-600">Drag to reorder</div>
+              <div className="flex items-center gap-1">
+                <button
+                  onClick={() => setDeviceMode("desktop")}
+                  title="Desktop"
+                  className={cn("p-1.5 rounded transition-colors", deviceMode === "desktop" ? "text-violet-400 bg-violet-500/10" : "text-zinc-600 hover:text-zinc-400")}
+                >
+                  <Monitor className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  onClick={() => setDeviceMode("tablet")}
+                  title="Tablet"
+                  className={cn("p-1.5 rounded transition-colors", deviceMode === "tablet" ? "text-violet-400 bg-violet-500/10" : "text-zinc-600 hover:text-zinc-400")}
+                >
+                  <Tablet className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  onClick={() => setDeviceMode("mobile")}
+                  title="Mobile"
+                  className={cn("p-1.5 rounded transition-colors", deviceMode === "mobile" ? "text-violet-400 bg-violet-500/10" : "text-zinc-600 hover:text-zinc-400")}
+                >
+                  <Smartphone className="w-3.5 h-3.5" />
+                </button>
+                <div className="w-px h-4 bg-zinc-700 mx-1" />
+                <button
+                  onClick={() => setPreviewTheme((t) => t === "dark" ? "light" : "dark")}
+                  title={previewTheme === "dark" ? "Switch to light" : "Switch to dark"}
+                  className="p-1.5 rounded text-zinc-600 hover:text-zinc-400 transition-colors"
+                >
+                  {previewTheme === "dark" ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
+                </button>
+              </div>
+              <div className="text-[10px] text-zinc-600">{components.length} section{components.length !== 1 ? "s" : ""} · Drag to reorder</div>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-4">
-              {components.length === 0 ? (
-                <div className="flex flex-col items-center justify-center h-full text-center text-zinc-600 py-20">
-                  <div className="text-4xl mb-3">📄</div>
-                  <div className="text-sm font-medium text-zinc-500">Empty page</div>
-                  <div className="text-xs mt-1">Add components from the library on the left</div>
-                </div>
-              ) : (
-                <DndContext
-                  sensors={sensors}
-                  collisionDetection={closestCenter}
-                  onDragStart={handleDragStart}
-                  onDragEnd={handleDragEnd}
-                >
-                  <SortableContext items={components.map((c) => c.id)} strategy={verticalListSortingStrategy}>
-                    <div className="space-y-2">
-                      {components.map((comp) => (
-                        <SortableCard
-                          key={comp.id}
-                          component={comp}
-                          isSelected={selectedId === comp.id}
-                          onSelect={() => setSelectedId(comp.id)}
-                          onRemove={() => removeComponent(comp.id)}
-                        />
-                      ))}
+            <div className={cn("flex-1 overflow-y-auto", previewTheme === "dark" ? "bg-zinc-950" : "bg-zinc-100")}>
+              <div className={cn(
+                "mx-auto transition-all duration-300",
+                deviceMode === "desktop" ? "max-w-full" : deviceMode === "tablet" ? "max-w-2xl" : "max-w-sm"
+              )}>
+                <CanvasDropZone>
+                  {components.length === 0 ? (
+                    <div className="flex flex-col items-center justify-center h-full min-h-64 text-center text-zinc-600 py-20">
+                      <div className="text-4xl mb-3">📄</div>
+                      <div className="text-sm font-medium text-zinc-500">Empty page</div>
+                      <div className="text-xs mt-1">Drag a component from the library, or click + to add</div>
                     </div>
-                  </SortableContext>
-                  <DragOverlay>
-                    {activeComp && (
-                      <div className="bg-zinc-800 border border-violet-500 rounded-xl p-4 shadow-2xl opacity-90">
-                        <ComponentThumbnail component={activeComp} />
+                  ) : (
+                    <SortableContext items={components.map((c) => c.id)} strategy={verticalListSortingStrategy}>
+                      <div className="space-y-0">
+                        {components.map((comp) => (
+                          <SortableCard
+                            key={comp.id}
+                            component={comp}
+                            isSelected={selectedId === comp.id}
+                            onSelect={() => setSelectedId(comp.id)}
+                            onRemove={() => removeComponent(comp.id)}
+                            darkMode={previewTheme === "dark"}
+                          />
+                        ))}
                       </div>
-                    )}
-                  </DragOverlay>
-                </DndContext>
-              )}
+                    </SortableContext>
+                  )}
+                </CanvasDropZone>
+              </div>
             </div>
           </div>
 
@@ -817,6 +1028,27 @@ export function PageEditor() {
             </div>
           )}
         </div>
+        <DragOverlay>
+          {activeId?.startsWith("library-") && (() => {
+            const type = activeId.replace("library-", "");
+            const libItem = COMPONENT_LIBRARY.find((c) => c.type === type);
+            return (
+              <div className="bg-zinc-900 border-2 border-violet-500 rounded-xl shadow-2xl opacity-95 pointer-events-none text-xs px-4 py-2.5 flex items-center gap-2 text-zinc-200 font-medium">
+                <span className="text-base">{libItem?.icon}</span> {libItem?.label}
+              </div>
+            );
+          })()}
+          {activeId && !activeId.startsWith("library-") && (() => {
+            const comp = components.find((c) => c.id === activeId);
+            if (!comp) return null;
+            return (
+              <div className="opacity-80 rounded-xl shadow-2xl overflow-hidden border-2 border-violet-500 pointer-events-none" style={{ width: 400 }}>
+                <SectionPreview component={comp} darkMode={previewTheme === "dark"} />
+              </div>
+            );
+          })()}
+        </DragOverlay>
+        </DndContext>
       </div>
     </AdminLayout>
   );

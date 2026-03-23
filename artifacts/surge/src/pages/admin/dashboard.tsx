@@ -66,7 +66,7 @@ export function AdminDashboard() {
                 { name: "API Server", status: stats?.systemHealth?.api === "ok" },
                 { name: "Database", status: stats?.systemHealth?.db === "ok" },
                 { name: "AI Streaming", status: true },
-                { name: "Billing (Stripe)", status: Boolean(import.meta.env.VITE_STRIPE_PUBLIC_KEY || true) },
+                { name: "Billing (Stripe)", status: Boolean(import.meta.env.VITE_STRIPE_PUBLIC_KEY) },
               ].map(({ name, status }) => (
                 <div key={name} className="flex items-center justify-between py-1.5">
                   <span className="text-sm text-zinc-400">{name}</span>

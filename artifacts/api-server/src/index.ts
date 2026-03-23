@@ -41,6 +41,10 @@ app.listen(port, (err) => {
       for (const v of due) {
         await db
           .update(pageVersionsTable)
+          .set({ status: "archived" })
+          .where(and(eq(pageVersionsTable.pageId, v.pageId), eq(pageVersionsTable.status, "published")));
+        await db
+          .update(pageVersionsTable)
           .set({ status: "published", publishAt: null })
           .where(eq(pageVersionsTable.id, v.id));
         logger.info({ versionId: v.id, pageId: v.pageId }, "Auto-published scheduled version");
