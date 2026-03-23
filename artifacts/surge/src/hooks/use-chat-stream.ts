@@ -63,6 +63,7 @@ export function useChatStream() {
       }
     } catch (error) {
       console.error("Streaming error:", error);
+      throw error;
     } finally {
       setIsStreaming(false);
     }

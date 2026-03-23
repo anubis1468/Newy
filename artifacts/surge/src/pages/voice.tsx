@@ -29,7 +29,11 @@ export function VoicePage() {
       const newConv = await createMutation.mutateAsync({ 
         data: { title: transcript.slice(0, 60) } 
       });
-      await streamMessage(newConv.id, { content: transcript, model, isPrivate });
+      try {
+        await streamMessage(newConv.id, { content: transcript, model, isPrivate });
+      } catch {
+        // Stream failed but message was sent — navigate to chat anyway
+      }
       navigate(`/chat/${newConv.id}`);
     } finally {
       setIsSending(false);
