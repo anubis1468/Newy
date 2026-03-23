@@ -1,0 +1,196 @@
+import { useState, useEffect } from "react";
+import { AppLayout } from "@/components/layout";
+import { Sparkles, Download, Copy, LayoutTemplate, X, Image as ImageIcon, Video, Wand2, Search as SearchIcon } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { motion, AnimatePresence } from "framer-motion";
+
+const TEMPLATES = [
+  { name: "Cinematic Lighting", seed: 101 },
+  { name: "Cyberpunk City", seed: 202 },
+  { name: "Watercolor Portrait", seed: 303 },
+  { name: "3D Chibi Character", seed: 404 },
+  { name: "Neon Synthwave", seed: 505 },
+  { name: "Minimalist Sketch", seed: 606 },
+];
+
+export function ImaginePage() {
+  const [activeTab, setActiveTab] = useState<"discover"|"featured">("discover");
+  const [prompt, setPrompt] = useState("");
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [generatedImage, setGeneratedImage] = useState<string | null>(null);
+  const [mode, setMode] = useState<"image"|"video">("image");
+  const [ratio, setRatio] = useState("1:1");
+
+  // Generate a batch of placeholder images for Discover
+  const discoverImages = Array.from({ length: 12 }).map((_, i) => 
+    `https://image.pollinations.ai/prompt/masterpiece%20digital%20art%20concept?seed=${1000 + i}&width=400&height=400&nologo=true`
+  );
+
+  const handleGenerate = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!prompt.trim()) return;
+    
+    setIsGenerating(true);
+    // Simulate generation delay
+    setTimeout(() => {
+      let width = 1024, height = 1024;
+      if (ratio === "16:9") { width = 1024; height = 576; }
+      if (ratio === "2:3") { width = 768; height = 1152; }
+      
+      const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=${width}&height=${height}&nologo=true&seed=${Math.floor(Math.random() * 10000)}`;
+      setGeneratedImage(url);
+      setIsGenerating(false);
+      setPrompt("");
+    }, 1500);
+  };
+
+  return (
+    <AppLayout>
+      <div className="h-full flex flex-col relative pb-32">
+        {/* Tabs */}
+        <div className="flex justify-center pt-6 pb-2">
+          <div className="flex bg-card border border-border/50 rounded-full p-1 shadow-sm">
+            <button 
+              onClick={() => setActiveTab("discover")}
+              className={cn("px-6 py-2 rounded-full text-sm font-semibold transition-all", activeTab === "discover" ? "bg-primary text-primary-foreground shadow" : "text-muted-foreground hover:text-foreground")}
+            >
+              Discover
+            </button>
+            <button 
+              onClick={() => setActiveTab("featured")}
+              className={cn("px-6 py-2 rounded-full text-sm font-semibold transition-all", activeTab === "featured" ? "bg-primary text-primary-foreground shadow" : "text-muted-foreground hover:text-foreground")}
+            >
+              Featured
+            </button>
+          </div>
+        </div>
+
+        <div className="flex-1 overflow-y-auto px-4 sm:px-8 py-6">
+          <div className="max-w-7xl mx-auto">
+            
+            {activeTab === "featured" && (
+              <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
+                <h2 className="text-2xl font-bold mb-6 flex items-center gap-2"><Sparkles className="w-6 h-6 text-primary"/> Featured Templates</h2>
+                <div className="flex overflow-x-auto gap-4 pb-8 scrollbar-hide snap-x">
+                  {TEMPLATES.map((tpl) => (
+                    <div key={tpl.seed} className="snap-center shrink-0 w-72 group cursor-pointer relative">
+                      <div className="aspect-[3/4] rounded-2xl overflow-hidden border border-border/50 shadow-xl relative">
+                        <img 
+                          src={`https://image.pollinations.ai/prompt/${encodeURIComponent(tpl.name)}?seed=${tpl.seed}&width=512&height=768&nologo=true`} 
+                          alt={tpl.name}
+                          className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
+                        />
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent opacity-60 group-hover:opacity-80 transition-opacity" />
+                        <div className="absolute bottom-0 left-0 right-0 p-5">
+                          <h3 className="font-bold text-lg text-white mb-1">{tpl.name}</h3>
+                          <button 
+                            onClick={() => { setPrompt(tpl.name); document.getElementById('prompt-input')?.focus(); }}
+                            className="text-xs font-semibold bg-white/20 hover:bg-white/30 text-white backdrop-blur-md px-3 py-1.5 rounded-full transition-colors flex items-center gap-1 w-max"
+                          >
+                            <LayoutTemplate className="w-3 h-3" /> Use Template
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {activeTab === "discover" && (
+              <div className="animate-in fade-in duration-500">
+                <div className="columns-2 md:columns-3 lg:columns-4 gap-4 space-y-4">
+                  {discoverImages.map((src, i) => (
+                    <div key={i} className="break-inside-avoid rounded-2xl overflow-hidden border border-border/30 group relative">
+                      <img src={src} className="w-full h-auto object-cover" loading="lazy" />
+                      <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center backdrop-blur-sm">
+                        <button onClick={() => setGeneratedImage(src)} className="w-12 h-12 bg-white/20 rounded-full flex items-center justify-center hover:bg-white/40 transition-colors">
+                          <SearchIcon className="w-5 h-5 text-white" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+          </div>
+        </div>
+
+        {/* Floating Input Area */}
+        <div className="absolute bottom-6 left-0 right-0 px-4 flex justify-center pointer-events-none">
+          <div className="w-full max-w-4xl bg-card border border-border/60 rounded-[2rem] shadow-2xl p-2 pointer-events-auto flex flex-col focus-within:border-primary/50 focus-within:ring-4 focus-within:ring-primary/10 transition-all duration-300">
+            
+            {/* Top controls row */}
+            <div className="flex items-center justify-between px-4 pt-2 pb-1">
+              <div className="flex bg-background rounded-full p-0.5 border border-border/50">
+                <button onClick={() => setMode('image')} className={cn("px-3 py-1 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-colors", mode === 'image' ? "bg-accent text-foreground" : "text-muted-foreground hover:text-foreground")}><ImageIcon className="w-3.5 h-3.5"/> Image</button>
+                <button onClick={() => setMode('video')} className={cn("px-3 py-1 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-colors", mode === 'video' ? "bg-accent text-foreground" : "text-muted-foreground hover:text-foreground")}><Video className="w-3.5 h-3.5"/> Video</button>
+              </div>
+              <div className="flex gap-2">
+                {mode === 'image' && ['1:1', '16:9', '2:3'].map(r => (
+                  <button key={r} onClick={() => setRatio(r)} className={cn("px-2 py-1 rounded-md text-xs font-medium border transition-colors", ratio === r ? "bg-primary/10 border-primary text-primary" : "border-border text-muted-foreground hover:bg-accent")}>{r}</button>
+                ))}
+              </div>
+            </div>
+
+            <form onSubmit={handleGenerate} className="flex relative items-end">
+              <textarea
+                id="prompt-input"
+                value={prompt}
+                onChange={(e) => setPrompt(e.target.value)}
+                placeholder={mode === 'image' ? "Imagine a futuristic city..." : "Describe a video scene..."}
+                className="w-full bg-transparent border-none resize-none outline-none px-4 py-3 min-h-[52px] scrollbar-hide text-base placeholder:text-muted-foreground"
+                rows={2}
+              />
+              <button 
+                type="submit"
+                disabled={!prompt.trim() || isGenerating}
+                className={cn(
+                  "m-2 p-3 rounded-full flex items-center justify-center transition-all duration-300 shrink-0",
+                  prompt.trim() && !isGenerating 
+                    ? "bg-gradient-to-r from-purple-500 to-indigo-500 text-white shadow-lg hover:scale-105" 
+                    : "bg-accent text-muted-foreground opacity-50 cursor-not-allowed"
+                )}
+              >
+                {isGenerating ? <Loader2 className="w-5 h-5 animate-spin" /> : <Wand2 className="w-5 h-5" />}
+              </button>
+            </form>
+          </div>
+        </div>
+
+        {/* Results Modal */}
+        <AnimatePresence>
+          {generatedImage && (
+            <motion.div 
+              initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+              className="fixed inset-0 z-50 bg-background/95 backdrop-blur-xl flex items-center justify-center p-4 sm:p-12"
+            >
+              <div className="relative max-w-5xl w-full h-full flex flex-col items-center justify-center">
+                <button onClick={() => setGeneratedImage(null)} className="absolute top-4 right-4 p-3 bg-card border border-border rounded-full hover:bg-accent transition-colors z-10">
+                  <X className="w-6 h-6" />
+                </button>
+                
+                <motion.div 
+                  initial={{ scale: 0.9, y: 20 }} animate={{ scale: 1, y: 0 }}
+                  className="relative rounded-2xl overflow-hidden border border-border/50 shadow-2xl max-h-[80vh] flex items-center justify-center bg-card/50"
+                >
+                  <img src={generatedImage} className="max-w-full max-h-full object-contain" />
+                </motion.div>
+
+                <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.2 }} className="mt-8 flex gap-4">
+                  <button className="flex items-center gap-2 px-6 py-3 bg-primary text-primary-foreground rounded-xl font-semibold shadow-lg hover:opacity-90">
+                    <Download className="w-5 h-5" /> Download HD
+                  </button>
+                  <button className="flex items-center gap-2 px-6 py-3 bg-card border border-border text-foreground rounded-xl font-semibold shadow-sm hover:bg-accent">
+                    <Copy className="w-5 h-5" /> Copy Link
+                  </button>
+                </motion.div>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+    </AppLayout>
+  );
+}

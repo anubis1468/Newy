@@ -1,0 +1,93 @@
+import { createContext, useContext, ReactNode, useEffect } from "react";
+import { useLocation } from "wouter";
+import { 
+  useGetMe, 
+  useLogin, 
+  useRegister, 
+  useLogout,
+  AuthUser,
+  LoginBody,
+  RegisterBody
+} from "@workspace/api-client-react";
+import { useToast } from "@/components/ui/use-toast";
+
+interface AuthContextType {
+  user: AuthUser | null;
+  isLoading: boolean;
+  login: (data: LoginBody) => Promise<void>;
+  register: (data: RegisterBody) => Promise<void>;
+  logout: () => Promise<void>;
+}
+
+const AuthContext = createContext<AuthContextType | null>(null);
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [, setLocation] = useLocation();
+  const { toast } = useToast();
+  
+  const { data: user, isLoading, refetch } = useGetMe({
+    query: {
+      retry: false,
+      staleTime: Infinity,
+    }
+  });
+
+  const loginMutation = useLogin({
+    mutation: {
+      onSuccess: () => {
+        refetch();
+        setLocation("/chat");
+      },
+      onError: (error) => {
+        toast({
+          title: "Login failed",
+          description: error.error?.error || "Invalid credentials",
+          variant: "destructive",
+        });
+      }
+    }
+  });
+
+  const registerMutation = useRegister({
+    mutation: {
+      onSuccess: () => {
+        refetch();
+        setLocation("/chat");
+      },
+      onError: (error) => {
+        toast({
+          title: "Registration failed",
+          description: error.error?.error || "Could not create account",
+          variant: "destructive",
+        });
+      }
+    }
+  });
+
+  const logoutMutation = useLogout({
+    mutation: {
+      onSuccess: () => {
+        refetch();
+        setLocation("/login");
+      }
+    }
+  });
+
+  return (
+    <AuthContext.Provider value={{
+      user: user || null,
+      isLoading,
+      login: async (data) => { await loginMutation.mutateAsync({ data }) },
+      register: async (data) => { await registerMutation.mutateAsync({ data }) },
+      logout: async () => { await logoutMutation.mutateAsync() }
+    }}>
+      {children}
+    </AuthContext.Provider>
+  );
+}
+
+export function useAuth() {
+  const context = useContext(AuthContext);
+  if (!context) throw new Error("useAuth must be used within an AuthProvider");
+  return context;
+}

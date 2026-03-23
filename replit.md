@@ -1,8 +1,17 @@
-# Workspace
+# Surge — AI Chat App (Grok Clone)
 
 ## Overview
 
-pnpm workspace monorepo using TypeScript. Each package manages its own dependencies.
+Surge is a full-stack dark-mode AI chat web app built as a Grok.com clone. It features:
+- **AI Chat** with streaming responses (Pollinations.AI — 100% free, no API key)
+- **AI Image/Video Generation** (Pollinations.AI)
+- **Voice Input** (Web Speech API)
+- **User Accounts** with email/password and Google/Facebook/X OAuth (credentials optional)
+- **Conversation History** stored in PostgreSQL
+- **Scheduled AI Tasks** with cron-like scheduling
+- **Stripe SuperSurge subscription billing** (Stripe keys optional)
+
+pnpm workspace monorepo using TypeScript.
 
 ## Stack
 
@@ -14,83 +23,103 @@ pnpm workspace monorepo using TypeScript. Each package manages its own dependenc
 - **Database**: PostgreSQL + Drizzle ORM
 - **Validation**: Zod (`zod/v4`), `drizzle-zod`
 - **API codegen**: Orval (from OpenAPI spec)
-- **Build**: esbuild (CJS bundle)
+- **Build**: esbuild (ESM bundle)
+- **Frontend**: React + Vite + Tailwind CSS v4
 
 ## Structure
 
 ```text
 artifacts-monorepo/
-├── artifacts/              # Deployable applications
-│   └── api-server/         # Express API server
-├── lib/                    # Shared libraries
+├── artifacts/
+│   ├── api-server/         # Express 5 API server (port 8080)
+│   └── surge/              # React + Vite frontend (port via $PORT, base /)
+├── lib/
 │   ├── api-spec/           # OpenAPI spec + Orval codegen config
-│   ├── api-client-react/   # Generated React Query hooks
+│   ├── api-client-react/   # Generated React Query hooks + custom fetch
 │   ├── api-zod/            # Generated Zod schemas from OpenAPI
 │   └── db/                 # Drizzle ORM schema + DB connection
-├── scripts/                # Utility scripts (single workspace package)
-│   └── src/                # Individual .ts scripts, run via `pnpm --filter @workspace/scripts run <script>`
-├── pnpm-workspace.yaml     # pnpm workspace (artifacts/*, lib/*, lib/integrations/*, scripts)
-├── tsconfig.base.json      # Shared TS options (composite, bundler resolution, es2022)
-├── tsconfig.json           # Root TS project references
-└── package.json            # Root package with hoisted devDeps
+├── scripts/                # Utility scripts
+├── pnpm-workspace.yaml
+├── tsconfig.base.json
+├── tsconfig.json
+└── package.json
 ```
+
+## Frontend (artifacts/surge)
+
+- **Entry**: `src/main.tsx` → `src/App.tsx`
+- **Pages**: auth (login/register), chat (main), voice, imagine, tasks
+- **Components**: layout.tsx (sidebar + navigation), settings-modal.tsx
+- **Hooks**: use-auth.tsx (auth context), use-chat-stream.ts (SSE), use-voice-recognition.ts
+- **API calls**: proxied through Vite's `/api` → `http://localhost:8080` proxy
+- **Routing**: wouter (hash-free client-side routing)
+- **Styling**: Tailwind v4, always-dark theme (no dark mode toggle)
+
+## API Server (artifacts/api-server)
+
+### Authentication
+- **Local**: `POST /api/auth/register` / `POST /api/auth/login` — bcryptjs password hashing
+- **Session**: express-session + connect-pg-simple (`user_sessions` table)
+- **Passport.js**: LocalStrategy + Google/Facebook/Twitter (OAuth, disabled gracefully if no keys)
+- **GET /api/auth/me**: returns current user or 401
+
+### AI Chat (Pollinations.AI)
+- `POST /api/conversations/:id/messages` — sends user message, calls Pollinations, streams chunks via SSE
+- **Streaming**: Uses non-streaming Pollinations API + simulated character-by-character SSE
+- **Auth header**: `Authorization: Bearer no-key` (required by Pollinations from servers)
+- **Models**: auto→openai, fast→mistral, expert→openai-large, heavy→deepseek-r1
+- Conversation history passed as context on each request
+
+### Image/Video Generation
+- `GET /api/imagine/image?prompt=...` → `https://image.pollinations.ai/prompt/{encoded}`
+- `GET /api/imagine/video?prompt=...` → `https://gen.pollinations.ai/video/{prompt}`
+
+### Tasks
+- `GET/POST /api/tasks` — list and create scheduled AI tasks
+- `PUT/DELETE /api/tasks/:id` — update and delete tasks
+- Task scheduler: runs every 60 seconds via `setInterval` in `src/index.ts`
+- `runDueTasks()` exported from routes/tasks.ts
+
+### Billing (Stripe — optional)
+- `POST /api/billing/checkout` — create Stripe checkout session
+- `POST /api/billing/portal` — create Stripe billing portal session
+- `POST /api/billing/webhook` — handle Stripe events (raw body parser applied before JSON)
+
+### File Upload
+- `POST /api/upload` — multer multipart upload, pdf-parse for PDFs
+
+## Database Schema (lib/db)
+
+Tables: `users`, `conversations`, `messages`, `tasks`, `user_sessions` (created at runtime)
+
+- `users`: id, email, passwordHash, displayName, avatarUrl, plan, persona, language, birthYear, googleId, facebookId, twitterId, stripeCustomerId, createdAt, updatedAt
+- `conversations`: id, userId, title, isPrivate, createdAt, updatedAt
+- `messages`: id, conversationId, role, content, model, hasAttachment, createdAt
+- `tasks`: id, userId, title, prompt, schedule, model, enabled, lastRun, nextRun, createdAt, updatedAt
+
+## Env Vars (all optional except DATABASE_URL)
+
+- `DATABASE_URL` — PostgreSQL connection string (auto-provided by Replit)
+- `SESSION_SECRET` — express-session secret (defaults to dev value)
+- `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` — Google OAuth
+- `FACEBOOK_APP_ID` / `FACEBOOK_APP_SECRET` — Facebook OAuth
+- `TWITTER_CONSUMER_KEY` / `TWITTER_CONSUMER_SECRET` — Twitter/X OAuth
+- `STRIPE_SECRET_KEY` / `STRIPE_WEBHOOK_SECRET` / `STRIPE_SUPERSURGE_PRICE_ID` — Stripe billing
 
 ## TypeScript & Composite Projects
 
-Every package extends `tsconfig.base.json` which sets `composite: true`. The root `tsconfig.json` lists all packages as project references. This means:
+Every package extends `tsconfig.base.json`. Run `pnpm run typecheck` from root.
 
-- **Always typecheck from the root** — run `pnpm run typecheck` (which runs `tsc --build --emitDeclarationOnly`). This builds the full dependency graph so that cross-package imports resolve correctly. Running `tsc` inside a single package will fail if its dependencies haven't been built yet.
-- **`emitDeclarationOnly`** — we only emit `.d.ts` files during typecheck; actual JS bundling is handled by esbuild/tsx/vite...etc, not `tsc`.
-- **Project references** — when package A depends on package B, A's `tsconfig.json` must list B in its `references` array. `tsc --build` uses this to determine build order and skip up-to-date packages.
+## Running
 
-## Root Scripts
+```bash
+pnpm --filter @workspace/api-server run dev   # API server
+pnpm --filter @workspace/surge run dev         # Frontend
+```
 
-- `pnpm run build` — runs `typecheck` first, then recursively runs `build` in all packages that define it
-- `pnpm run typecheck` — runs `tsc --build --emitDeclarationOnly` using project references
+## Known Issues / Limitations
 
-## Packages
-
-### `artifacts/api-server` (`@workspace/api-server`)
-
-Express 5 API server. Routes live in `src/routes/` and use `@workspace/api-zod` for request and response validation and `@workspace/db` for persistence.
-
-- Entry: `src/index.ts` — reads `PORT`, starts Express
-- App setup: `src/app.ts` — mounts CORS, JSON/urlencoded parsing, routes at `/api`
-- Routes: `src/routes/index.ts` mounts sub-routers; `src/routes/health.ts` exposes `GET /health` (full path: `/api/health`)
-- Depends on: `@workspace/db`, `@workspace/api-zod`
-- `pnpm --filter @workspace/api-server run dev` — run the dev server
-- `pnpm --filter @workspace/api-server run build` — production esbuild bundle (`dist/index.cjs`)
-- Build bundles an allowlist of deps (express, cors, pg, drizzle-orm, zod, etc.) and externalizes the rest
-
-### `lib/db` (`@workspace/db`)
-
-Database layer using Drizzle ORM with PostgreSQL. Exports a Drizzle client instance and schema models.
-
-- `src/index.ts` — creates a `Pool` + Drizzle instance, exports schema
-- `src/schema/index.ts` — barrel re-export of all models
-- `src/schema/<modelname>.ts` — table definitions with `drizzle-zod` insert schemas (no models definitions exist right now)
-- `drizzle.config.ts` — Drizzle Kit config (requires `DATABASE_URL`, automatically provided by Replit)
-- Exports: `.` (pool, db, schema), `./schema` (schema only)
-
-Production migrations are handled by Replit when publishing. In development, we just use `pnpm --filter @workspace/db run push`, and we fallback to `pnpm --filter @workspace/db run push-force`.
-
-### `lib/api-spec` (`@workspace/api-spec`)
-
-Owns the OpenAPI 3.1 spec (`openapi.yaml`) and the Orval config (`orval.config.ts`). Running codegen produces output into two sibling packages:
-
-1. `lib/api-client-react/src/generated/` — React Query hooks + fetch client
-2. `lib/api-zod/src/generated/` — Zod schemas
-
-Run codegen: `pnpm --filter @workspace/api-spec run codegen`
-
-### `lib/api-zod` (`@workspace/api-zod`)
-
-Generated Zod schemas from the OpenAPI spec (e.g. `HealthCheckResponse`). Used by `api-server` for response validation.
-
-### `lib/api-client-react` (`@workspace/api-client-react`)
-
-Generated React Query hooks and fetch client from the OpenAPI spec (e.g. `useHealthCheck`, `healthCheck`).
-
-### `scripts` (`@workspace/scripts`)
-
-Utility scripts package. Each script is a `.ts` file in `src/` with a corresponding npm script in `package.json`. Run scripts via `pnpm --filter @workspace/scripts run <script>`. Scripts can import any workspace package (e.g., `@workspace/db`) by adding it as a dependency in `scripts/package.json`.
+- Pollinations AI may rate-limit heavy usage
+- Twitter OAuth is OAuth 1.0a (requires both consumer key and secret)
+- Stripe billing is disabled until keys are configured
+- Social OAuth disabled until provider keys are configured

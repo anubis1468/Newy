@@ -1,0 +1,18 @@
+packages:
+  "framer-motion": "Smooth animations for UI elements, voice visualizer, and page transitions"
+  "react-markdown": "Rendering markdown in AI chat responses"
+  "remark-gfm": "GitHub flavored markdown support for tables and lists in chat"
+  "date-fns": "Human-readable date formatting for conversations and tasks"
+
+images:
+  - path: "artifacts/surge/public/images/logo.png"
+    description: "A sleek, minimal, premium circular icon featuring the letter S, glowing white light on a completely dark, near-black background. High end tech startup aesthetic."
+    aspect_ratio: "1:1"
+  - path: "artifacts/surge/public/images/tasks-empty.png"
+    description: "A sleek dark mode illustration of a futuristic digital clock combined with a glowing neural network brain. Minimalist line art with subtle glowing accents on a dark background."
+    aspect_ratio: "1:1"
+
+notes:
+  - Using native Web Speech API for voice recognition
+  - Chat streaming uses native fetch and ReadableStream to process SSE events
+  - Defaulting to a strict dark mode aesthetic with #0d0d0d background

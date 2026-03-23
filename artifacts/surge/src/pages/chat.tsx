@@ -1,0 +1,206 @@
+import { useState, useRef, useEffect } from "react";
+import { Link, useRoute, useLocation } from "wouter";
+import { AppLayout } from "@/components/layout";
+import { useGetConversation, useCreateConversation } from "@workspace/api-client-react";
+import { useChatStream } from "@/hooks/use-chat-stream";
+import { Paperclip, Mic, ArrowUp, X, Sparkles, Code, PenTool, Search as SearchIcon } from "lucide-react";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+import { cn } from "@/lib/utils";
+import { motion } from "framer-motion";
+
+export function ChatPage() {
+  const [match, params] = useRoute("/chat/:id");
+  const [, setLocation] = useLocation();
+  const conversationId = match ? parseInt(params.id, 10) : null;
+  
+  const [input, setInput] = useState("");
+  const [model] = useState<"auto"|"fast"|"expert"|"heavy">("auto");
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+  
+  const { data: conversation, isLoading } = useGetConversation(conversationId || 0, { query: { enabled: !!conversationId } });
+  const createMutation = useCreateConversation();
+  const { isStreaming, streamedContent, streamMessage } = useChatStream();
+
+  const scrollToBottom = () => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  };
+
+  useEffect(() => {
+    scrollToBottom();
+  }, [conversation?.messages, streamedContent]);
+
+  const handleSend = async () => {
+    if (!input.trim() || isStreaming) return;
+    const text = input;
+    setInput("");
+
+    let activeId = conversationId;
+    
+    if (!activeId) {
+      // Create new conversation first
+      const newConv = await createMutation.mutateAsync({ data: { title: text.slice(0, 40) + (text.length > 40 ? "..." : "") } });
+      activeId = newConv.id;
+      // Note: we don't set location here immediately to avoid unmounting the component while streaming,
+      // but in a robust app we'd handle the URL update smoothly.
+      setLocation(`/chat/${newConv.id}`, { replace: true });
+    }
+
+    if (activeId) {
+      await streamMessage(activeId, { content: text, model });
+    }
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      handleSend();
+    }
+  };
+
+  const isNew = !conversationId;
+
+  const suggestions = [
+    { icon: PenTool, text: "Write a polite decline email" },
+    { icon: Code, text: "Explain React hooks to a beginner" },
+    { icon: Sparkles, text: "Brainstorm startup names" },
+    { icon: SearchIcon, text: "Analyze this dataset" },
+  ];
+
+  return (
+    <AppLayout>
+      <div className="flex flex-col h-full relative">
+        
+        <div className="flex-1 overflow-y-auto pb-32 px-4 sm:px-8">
+          {isNew && !isStreaming ? (
+            <div className="h-full flex flex-col items-center justify-center max-w-2xl mx-auto mt-[-10vh]">
+              <motion.img 
+                initial={{ scale: 0.8, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                transition={{ type: "spring", stiffness: 200, damping: 20 }}
+                src={`${import.meta.env.BASE_URL}images/logo.png`} 
+                alt="Surge" 
+                className="w-20 h-20 rounded-full shadow-2xl mb-8 border border-border/50" 
+              />
+              <motion.h1 
+                initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.1 }}
+                className="text-4xl font-bold tracking-tight mb-12 text-center"
+              >
+                What's on your mind?
+              </motion.h1>
+              
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full">
+                {suggestions.map((s, i) => (
+                  <motion.button 
+                    initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.2 + i * 0.05 }}
+                    key={i}
+                    onClick={() => { setInput(s.text); setTimeout(handleSend, 50); }}
+                    className="flex items-center gap-3 p-4 rounded-2xl border border-border/50 bg-card hover:bg-accent/50 transition-colors text-left group"
+                  >
+                    <div className="p-2 rounded-full bg-background group-hover:bg-accent transition-colors">
+                      <s.icon className="w-4 h-4 text-muted-foreground" />
+                    </div>
+                    <span className="text-sm font-medium">{s.text}</span>
+                  </motion.button>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div className="max-w-3xl mx-auto py-8 space-y-6">
+              {conversation?.messages?.map((msg) => (
+                <motion.div 
+                  initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
+                  key={msg.id} 
+                  className={cn(
+                    "flex w-full",
+                    msg.role === "user" ? "justify-end" : "justify-start"
+                  )}
+                >
+                  <div className={cn(
+                    "max-w-[85%] rounded-3xl px-5 py-3.5",
+                    msg.role === "user" 
+                      ? "bg-primary text-primary-foreground ml-auto" 
+                      : "bg-transparent text-foreground pl-0"
+                  )}>
+                    {msg.role === "assistant" && (
+                      <div className="flex items-center gap-2 mb-2">
+                        <img src={`${import.meta.env.BASE_URL}images/logo.png`} className="w-5 h-5 rounded-full" />
+                        <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Surge</span>
+                      </div>
+                    )}
+                    <div className={cn(msg.role === "assistant" && "markdown-body text-base")}>
+                      {msg.role === "assistant" ? (
+                        <ReactMarkdown remarkPlugins={[remarkGfm]}>{msg.content}</ReactMarkdown>
+                      ) : (
+                        <p className="whitespace-pre-wrap">{msg.content}</p>
+                      )}
+                    </div>
+                  </div>
+                </motion.div>
+              ))}
+
+              {isStreaming && (
+                <div className="flex w-full justify-start">
+                   <div className="max-w-[85%] rounded-3xl py-3.5 pl-0">
+                    <div className="flex items-center gap-2 mb-2">
+                      <img src={`${import.meta.env.BASE_URL}images/logo.png`} className="w-5 h-5 rounded-full" />
+                      <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Surge</span>
+                    </div>
+                    <div className="markdown-body text-base">
+                      <ReactMarkdown remarkPlugins={[remarkGfm]}>{streamedContent}</ReactMarkdown>
+                      <span className="inline-block w-2 h-4 ml-1 bg-foreground animate-pulse align-middle rounded-sm" />
+                    </div>
+                  </div>
+                </div>
+              )}
+              <div ref={messagesEndRef} />
+            </div>
+          )}
+        </div>
+
+        {/* Floating Input Bar */}
+        <div className="absolute bottom-6 left-0 right-0 px-4 flex justify-center pointer-events-none">
+          <div className="w-full max-w-3xl bg-card border border-border/60 rounded-[2rem] shadow-2xl p-2 pointer-events-auto flex flex-col focus-within:border-primary/50 focus-within:ring-4 focus-within:ring-primary/10 transition-all duration-300">
+            <textarea
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={handleKeyDown}
+              placeholder="Message Surge..."
+              className="w-full bg-transparent border-none resize-none outline-none px-4 py-3 max-h-48 min-h-[52px] scrollbar-hide text-base placeholder:text-muted-foreground"
+              rows={1}
+              style={{ height: "auto" }}
+              onInput={(e) => {
+                const target = e.target as HTMLTextAreaElement;
+                target.style.height = 'auto';
+                target.style.height = `${Math.min(target.scrollHeight, 200)}px`;
+              }}
+            />
+            <div className="flex items-center justify-between px-2 pb-1 pt-2">
+              <div className="flex items-center gap-1">
+                <button className="p-2 text-muted-foreground hover:text-foreground hover:bg-accent rounded-full transition-colors">
+                  <Paperclip className="w-5 h-5" />
+                </button>
+                <Link href="/voice" className="p-2 text-muted-foreground hover:text-foreground hover:bg-accent rounded-full transition-colors block">
+                  <Mic className="w-5 h-5" />
+                </Link>
+              </div>
+              <button 
+                onClick={handleSend}
+                disabled={!input.trim() || isStreaming}
+                className={cn(
+                  "p-2 rounded-full flex items-center justify-center transition-all duration-300",
+                  input.trim() && !isStreaming 
+                    ? "bg-primary text-primary-foreground shadow-md hover:scale-105" 
+                    : "bg-accent text-muted-foreground opacity-50 cursor-not-allowed"
+                )}
+              >
+                <ArrowUp className="w-5 h-5 stroke-[2.5]" />
+              </button>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </AppLayout>
+  );
+}
