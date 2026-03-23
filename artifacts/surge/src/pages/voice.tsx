@@ -1,17 +1,24 @@
 import { AppLayout } from "@/components/layout";
 import { useVoiceRecognition } from "@/hooks/use-voice-recognition";
-import { Mic, Square, ArrowRight, Loader2 } from "lucide-react";
+import { Mic, Square, ArrowRight, Loader2, Lock, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { motion, AnimatePresence } from "framer-motion";
 import { useState } from "react";
 import { useCreateConversation } from "@workspace/api-client-react";
 import { useNavigate } from "react-router-dom";
+import { useAppContext } from "@/hooks/use-app-context";
+import { useAuth } from "@/hooks/use-auth";
+
+type ModelChoice = "auto" | "fast" | "expert" | "heavy";
 
 export function VoicePage() {
   const { isRecording, transcript, toggleRecording, isSupported } = useVoiceRecognition();
   const [isSending, setIsSending] = useState(false);
   const createMutation = useCreateConversation();
   const navigate = useNavigate();
+  const { model, setModel, isPrivate, setIsPrivate } = useAppContext();
+  const { user } = useAuth();
+  const isPaidUser = user?.plan === "supersurge";
 
   const handleSendToChat = async () => {
     if (!transcript.trim()) return;
@@ -23,7 +30,8 @@ export function VoicePage() {
       await fetch(`/api/conversations/${newConv.id}/messages`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ content: transcript, model: "auto" }),
+        body: JSON.stringify({ content: transcript, model, isPrivate }),
+        credentials: "include",
       });
       navigate(`/chat/${newConv.id}`);
     } finally {
@@ -106,6 +114,39 @@ export function VoicePage() {
               <p className="text-lg md:text-xl text-center leading-relaxed font-medium opacity-90">
                 {transcript || (isRecording ? "" : "Your transcript will appear here.")}
               </p>
+            </div>
+
+            {/* Model + Private Mode controls */}
+            <div className="flex items-center justify-center gap-3 mt-6 flex-wrap">
+              <div className="relative">
+                <select
+                  value={model}
+                  onChange={(e) => {
+                    const val = e.target.value as ModelChoice;
+                    const isPaid = val === "expert" || val === "heavy";
+                    if (!isPaid || isPaidUser) setModel(val);
+                  }}
+                  className="appearance-none text-xs font-medium pl-3 pr-7 py-2 rounded-full border border-border bg-card text-muted-foreground cursor-pointer outline-none hover:bg-accent transition-colors"
+                >
+                  <option value="auto">Auto</option>
+                  <option value="fast">Fast</option>
+                  <option value="expert" disabled={!isPaidUser}>Expert {!isPaidUser ? "🔒" : ""}</option>
+                  <option value="heavy" disabled={!isPaidUser}>Deep Think {!isPaidUser ? "🔒" : ""}</option>
+                </select>
+                <ChevronDown className="absolute right-2 top-1/2 -translate-y-1/2 w-3 h-3 text-muted-foreground pointer-events-none" />
+              </div>
+              <button
+                onClick={() => setIsPrivate(!isPrivate)}
+                className={cn(
+                  "flex items-center gap-1.5 text-xs font-medium px-3 py-2 rounded-full border transition-colors",
+                  isPrivate
+                    ? "bg-amber-500/10 border-amber-500/50 text-amber-500"
+                    : "border-border text-muted-foreground hover:bg-accent hover:text-foreground"
+                )}
+              >
+                <Lock className="w-3.5 h-3.5" />
+                {isPrivate ? "Private" : "Public"}
+              </button>
             </div>
 
             <AnimatePresence>

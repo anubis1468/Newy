@@ -72,6 +72,11 @@ router.post("/tasks", async (req, res): Promise<void> => {
     res.status(400).json({ error: "name, prompt, and schedule are required" });
     return;
   }
+  const PAID_MODELS = ["expert", "heavy"];
+  if (PAID_MODELS.includes(model) && user.plan !== "supersurge") {
+    res.status(403).json({ error: "Expert and Heavy models require a SuperSurge subscription" });
+    return;
+  }
   const nextRunAt = computeNextRun(schedule);
   const [task] = await db
     .insert(tasksTable)
@@ -108,7 +113,14 @@ router.patch("/tasks/:id", async (req, res): Promise<void> => {
     updates.schedule = req.body.schedule;
     updates.nextRunAt = computeNextRun(req.body.schedule);
   }
-  if (req.body.model !== undefined) updates.model = req.body.model;
+  if (req.body.model !== undefined) {
+    const PAID_MODELS = ["expert", "heavy"];
+    if (PAID_MODELS.includes(req.body.model) && user.plan !== "supersurge") {
+      res.status(403).json({ error: "Expert and Heavy models require a SuperSurge subscription" });
+      return;
+    }
+    updates.model = req.body.model;
+  }
   if (req.body.isActive !== undefined) updates.isActive = req.body.isActive;
   if (req.body.notificationType !== undefined) updates.notificationType = req.body.notificationType;
 

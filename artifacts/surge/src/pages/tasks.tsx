@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { AppLayout } from "@/components/layout";
-import { useListTasks, useCreateTask, useDeleteTask, useUpdateTask, getListTasksQueryKey, Task } from "@workspace/api-client-react";
-import { Plus, Clock, Trash2, PlayCircle, PauseCircle, Edit2, ChevronDown, Bell, BellOff } from "lucide-react";
+import { useListTasks, useCreateTask, useDeleteTask, useUpdateTask, useClearTaskNotifications, getListTasksQueryKey, Task } from "@workspace/api-client-react";
+import { Plus, Clock, Trash2, PlayCircle, PauseCircle, Edit2, ChevronDown, Bell, BellOff, Lock } from "lucide-react";
+import { useAuth } from "@/hooks/use-auth";
 import { formatTimeRelative, cn } from "@/lib/utils";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 
@@ -28,7 +29,15 @@ const DEFAULT_FORM: TaskFormState = {
 
 export function TasksPage() {
   const queryClient = useQueryClient();
+  const { user } = useAuth();
   const { data: tasks, isLoading } = useListTasks();
+  const clearNotifMutation = useClearTaskNotifications();
+
+  // Clear notifications when user lands on the Tasks page
+  useEffect(() => {
+    clearNotifMutation.mutate();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const deleteMutation = useDeleteTask({
     mutation: {
       onSuccess: () => queryClient.invalidateQueries({ queryKey: getListTasksQueryKey() }),
@@ -206,6 +215,8 @@ function TaskModal({
   task?: Task;
 }) {
   const queryClient = useQueryClient();
+  const { user } = useAuth();
+  const isPaidUser = user?.plan === "supersurge";
   const invalidate = () => queryClient.invalidateQueries({ queryKey: getListTasksQueryKey() });
   const createMutation = useCreateTask({ mutation: { onSuccess: invalidate } });
   const updateMutation = useUpdateTask({ mutation: { onSuccess: invalidate } });
@@ -301,18 +312,32 @@ function TaskModal({
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <label className="text-sm font-medium text-muted-foreground">Model</label>
-              <div className="relative">
-                <select
-                  value={form.model}
-                  onChange={(e) => set("model", e.target.value as ModelType)}
-                  className="w-full px-4 py-2.5 bg-background border border-border rounded-xl outline-none appearance-none pr-8"
-                >
-                  <option value="auto">Auto</option>
-                  <option value="fast">Fast</option>
-                  <option value="expert">Expert</option>
-                  <option value="heavy">Heavy</option>
-                </select>
-                <ChevronDown className="absolute right-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
+              <div className="flex flex-col gap-1.5">
+                {([
+                  { value: "auto" as ModelType, label: "Auto", paid: false },
+                  { value: "fast" as ModelType, label: "Fast", paid: false },
+                  { value: "expert" as ModelType, label: "Expert", paid: true },
+                  { value: "heavy" as ModelType, label: "Deep Think", paid: true },
+                ]).map(({ value, label, paid }) => {
+                  const locked = paid && !isPaidUser;
+                  return (
+                    <button
+                      key={value}
+                      type="button"
+                      disabled={locked}
+                      onClick={() => !locked && set("model", value)}
+                      title={locked ? "Requires SuperSurge subscription" : undefined}
+                      className={cn(
+                        "flex items-center justify-between px-3 py-2 rounded-xl border text-sm transition-all",
+                        form.model === value && !locked ? "border-primary bg-primary/5 font-semibold" : "border-border",
+                        locked ? "opacity-50 cursor-not-allowed bg-background" : "hover:bg-accent cursor-pointer"
+                      )}
+                    >
+                      <span>{label}</span>
+                      {locked && <Lock className="w-3.5 h-3.5 text-muted-foreground" />}
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
