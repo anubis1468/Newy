@@ -73,8 +73,11 @@ router.post("/auth/login", (req, res, next): void => {
         res.status(401).json({ error: info?.message ?? "Invalid credentials" });
         return;
       }
-      req.login(user, (loginErr) => {
+      req.login(user, async (loginErr) => {
         if (loginErr) return next(loginErr);
+        try {
+          await db.update(usersTable).set({ lastActiveAt: new Date() }).where(eq(usersTable.id, user.id));
+        } catch (_) {}
         res.json(formatUser(user));
       });
     }

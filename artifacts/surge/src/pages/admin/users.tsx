@@ -19,6 +19,7 @@ type UserRow = {
   plan: string;
   role: string | null;
   createdAt: string;
+  lastActiveAt: string | null;
 };
 
 function UserDetailPanel({ userId, onClose }: { userId: number; onClose: () => void }) {
@@ -250,6 +251,7 @@ export function AdminUsers() {
                   <th className="text-left px-4 py-3 font-medium">Plan</th>
                   <th className="text-left px-4 py-3 font-medium">Role</th>
                   <th className="text-left px-4 py-3 font-medium">Joined</th>
+                  <th className="text-left px-4 py-3 font-medium">Last Active</th>
                   <th className="px-4 py-3"></th>
                 </tr>
               </thead>
@@ -257,7 +259,7 @@ export function AdminUsers() {
                 {isLoading
                   ? [...Array(8)].map((_, i) => (
                       <tr key={i} className="border-b border-zinc-800/50">
-                        {[...Array(5)].map((_, j) => (
+                        {[...Array(6)].map((_, j) => (
                           <td key={j} className="px-4 py-3">
                             <div className="h-4 bg-zinc-800 rounded animate-pulse w-24" />
                           </td>
@@ -305,6 +307,11 @@ export function AdminUsers() {
                         </td>
                         <td className="px-4 py-3 text-zinc-500 text-xs">
                           {new Date(u.createdAt).toLocaleDateString()}
+                        </td>
+                        <td className="px-4 py-3 text-zinc-500 text-xs">
+                          {u.lastActiveAt
+                            ? new Date(u.lastActiveAt).toLocaleDateString()
+                            : <span className="text-zinc-700">Never</span>}
                         </td>
                         <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
                           <div className="relative">

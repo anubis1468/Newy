@@ -216,6 +216,20 @@ export function useAnalyticsSubscriptions() {
   });
 }
 
+export function useAnalyticsModelTime() {
+  return useQuery({
+    queryKey: ["admin-analytics-model-time"],
+    queryFn: () => adminFetch("/analytics/model-time"),
+  });
+}
+
+export function useAnalyticsTopPrompts() {
+  return useQuery({
+    queryKey: ["admin-analytics-top-prompts"],
+    queryFn: () => adminFetch("/analytics/top-prompts"),
+  });
+}
+
 export function useUpdateUser() {
   const qc = useQueryClient();
   return useMutation({

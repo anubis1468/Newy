@@ -23,18 +23,20 @@ import { cn } from "@/lib/utils";
 import { nanoid } from "nanoid";
 
 const COMPONENT_LIBRARY = [
-  { type: "Hero", label: "Hero", icon: "🦸", description: "Full-width hero with headline and CTA" },
-  { type: "Features", label: "Features", icon: "✨", description: "Feature grid with icons" },
-  { type: "Pricing", label: "Pricing", icon: "💳", description: "Pricing cards with plans" },
-  { type: "Testimonials", label: "Testimonials", icon: "💬", description: "User testimonials carousel" },
-  { type: "CTA", label: "CTA", icon: "🎯", description: "Call to action section" },
-  { type: "FAQ", label: "FAQ", icon: "❓", description: "Frequently asked questions" },
-  { type: "Newsletter", label: "Newsletter", icon: "📧", description: "Email sign-up form" },
-  { type: "Stats", label: "Stats", icon: "📊", description: "Key statistics display" },
-  { type: "BlogPosts", label: "Blog Posts", icon: "📝", description: "Recent blog posts grid" },
-  { type: "Team", label: "Team", icon: "👥", description: "Team member cards" },
-  { type: "ImageGrid", label: "Image Grid", icon: "🖼️", description: "Responsive image gallery" },
-  { type: "VideoEmbed", label: "Video", icon: "🎬", description: "Embedded video player" },
+  { type: "Hero", label: "Hero", icon: "🦸", description: "Full-width hero with headline and CTA", category: "Layout" },
+  { type: "Features", label: "Features", icon: "✨", description: "Feature grid with icons", category: "Layout" },
+  { type: "CTA", label: "CTA", icon: "🎯", description: "Call to action section", category: "Layout" },
+  { type: "Banner", label: "Banner", icon: "📣", description: "Announcement banner bar", category: "Layout" },
+  { type: "Separator", label: "Separator", icon: "—", description: "Divider / whitespace block", category: "Layout" },
+  { type: "Testimonials", label: "Testimonials", icon: "💬", description: "User testimonials carousel", category: "Content" },
+  { type: "FAQ", label: "FAQ", icon: "❓", description: "Frequently asked questions", category: "Content" },
+  { type: "BlogPosts", label: "Blog Posts", icon: "📝", description: "Recent blog posts grid", category: "Content" },
+  { type: "Team", label: "Team", icon: "👥", description: "Team member cards", category: "Content" },
+  { type: "ImageGrid", label: "Image Grid", icon: "🖼️", description: "Responsive image gallery", category: "Content" },
+  { type: "Pricing", label: "Pricing", icon: "💳", description: "Pricing cards with plans", category: "Commerce" },
+  { type: "Stats", label: "Stats", icon: "📊", description: "Key statistics display", category: "Commerce" },
+  { type: "Newsletter", label: "Newsletter", icon: "📧", description: "Email sign-up form", category: "Commerce" },
+  { type: "VideoEmbed", label: "Video", icon: "🎬", description: "Embedded video player", category: "Media" },
 ];
 
 const DEFAULT_PROPS: Record<string, Record<string, unknown>> = {
@@ -49,7 +51,9 @@ const DEFAULT_PROPS: Record<string, Record<string, unknown>> = {
   BlogPosts: { title: "Latest from the blog", posts: [] },
   Team: { title: "Meet the team", members: [] },
   ImageGrid: { title: "Gallery", images: [] },
-  VideoEmbed: { url: "https://www.youtube.com/embed/dQw4w9WgXcQ", title: "Featured Video" },
+  VideoEmbed: { url: "", headline: "See It in Action", subtext: "" },
+  Banner: { text: "🎉 New feature launched — try it now!", ctaLabel: "Learn more", ctaUrl: "#" },
+  Separator: { spacing: "py-12", showLine: true, bg: "bg-zinc-950" },
 };
 
 function SectionPreview({ component, darkMode }: { component: ComponentDef; darkMode: boolean }) {
@@ -406,23 +410,25 @@ function AiAssistModal({ component, onApply, onClose }: {
   const [goal, setGoal] = useState("");
   const [loading, setLoading] = useState(false);
   const [suggestion, setSuggestion] = useState<Record<string, unknown> | null>(null);
+  const [accepted, setAccepted] = useState<Record<string, boolean>>({});
   const { toast } = useToast();
 
   const handleGenerate = async () => {
     if (!goal.trim()) return;
     setLoading(true);
     setSuggestion(null);
+    setAccepted({});
     try {
       const body = {
         model: "openai",
         messages: [
           {
             role: "system",
-            content: `You are a web page content editor. Given a component type and its current props, suggest improved props JSON based on the user's goal. Return ONLY valid JSON with the updated props object.`
+            content: `You are a web page content editor. Given a component type and its current props, suggest improved props JSON based on the user's goal. Return ONLY valid JSON with the updated props object. Only include fields that should change.`
           },
           {
             role: "user",
-            content: `Component: ${component.componentType}\nCurrent props: ${JSON.stringify(component.propsJson, null, 2)}\n\nGoal: ${goal}\n\nReturn only the JSON object with updated props.`
+            content: `Component: ${component.componentType}\nCurrent props: ${JSON.stringify(component.propsJson, null, 2)}\n\nGoal: ${goal}\n\nReturn only the JSON object with suggested updated props.`
           }
         ],
         stream: false,
@@ -436,7 +442,11 @@ function AiAssistModal({ component, onApply, onClose }: {
       const text = data.choices?.[0]?.message?.content ?? "";
       const jsonMatch = text.match(/\{[\s\S]*\}/);
       if (jsonMatch) {
-        setSuggestion(JSON.parse(jsonMatch[0]));
+        const parsed = JSON.parse(jsonMatch[0]) as Record<string, unknown>;
+        setSuggestion(parsed);
+        const allAccepted: Record<string, boolean> = {};
+        Object.keys(parsed).forEach((k) => { allAccepted[k] = true; });
+        setAccepted(allAccepted);
       } else {
         toast({ description: "Could not parse AI suggestion", variant: "destructive" });
       }
@@ -447,28 +457,37 @@ function AiAssistModal({ component, onApply, onClose }: {
     }
   };
 
+  const handleApplyAccepted = () => {
+    if (!suggestion) return;
+    const patch: Record<string, unknown> = { ...component.propsJson };
+    Object.entries(suggestion).forEach(([k, v]) => {
+      if (accepted[k]) patch[k] = v;
+    });
+    onApply(patch);
+    onClose();
+  };
+
+  const diffFields = suggestion ? Object.keys(suggestion) : [];
+  const acceptedCount = Object.values(accepted).filter(Boolean).length;
+
   return (
     <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-      <div className="bg-zinc-900 border border-zinc-700 rounded-xl w-full max-w-lg shadow-2xl">
-        <div className="flex items-center justify-between p-5 border-b border-zinc-800">
+      <div className="bg-zinc-900 border border-zinc-700 rounded-xl w-full max-w-2xl shadow-2xl max-h-[90vh] flex flex-col">
+        <div className="flex items-center justify-between p-5 border-b border-zinc-800 shrink-0">
           <div className="flex items-center gap-2">
             <Wand2 className="w-4 h-4 text-violet-400" />
-            <span className="font-semibold text-zinc-200">AI Assist</span>
+            <span className="font-semibold text-zinc-200">AI Assist — {component.componentType}</span>
           </div>
           <button onClick={onClose} className="text-zinc-500 hover:text-zinc-300 transition-colors">
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="p-5 space-y-4">
-          <div className="text-xs text-zinc-400">
-            Describe what you want to change in the <strong className="text-zinc-300">{component.componentType}</strong> component.
-          </div>
-
+        <div className="flex-1 overflow-y-auto p-5 space-y-4">
           <textarea
             value={goal}
             onChange={(e) => setGoal(e.target.value)}
-            rows={3}
+            rows={2}
             placeholder="e.g. Make the headline more urgent and focus on enterprise users. Change the CTA to 'Book a Demo'."
             className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-violet-500 resize-none"
           />
@@ -479,23 +498,81 @@ function AiAssistModal({ component, onApply, onClose }: {
             className="w-full flex items-center justify-center gap-2 px-4 py-2 bg-violet-600 hover:bg-violet-500 disabled:opacity-50 text-white text-sm rounded-lg transition-colors"
           >
             {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
-            {loading ? "Generating..." : "Generate Suggestion"}
+            {loading ? "Generating…" : "Generate Suggestion"}
           </button>
 
-          {suggestion && (
+          {suggestion && diffFields.length > 0 && (
             <div className="space-y-3">
-              <div className="text-xs text-zinc-400 font-medium">AI Suggestion:</div>
-              <div className="bg-zinc-800 rounded-lg p-3 max-h-40 overflow-y-auto">
-                <pre className="text-xs text-green-400 font-mono whitespace-pre-wrap">{JSON.stringify(suggestion, null, 2)}</pre>
+              <div className="flex items-center justify-between">
+                <div className="text-xs text-zinc-400 font-medium">Field-level diff — accept or reject each change</div>
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => { const a: Record<string, boolean> = {}; diffFields.forEach((k) => { a[k] = true; }); setAccepted(a); }}
+                    className="text-[10px] text-green-400 hover:text-green-300 transition-colors"
+                  >Accept all</button>
+                  <span className="text-zinc-700">·</span>
+                  <button
+                    onClick={() => { const a: Record<string, boolean> = {}; diffFields.forEach((k) => { a[k] = false; }); setAccepted(a); }}
+                    className="text-[10px] text-red-400 hover:text-red-300 transition-colors"
+                  >Reject all</button>
+                </div>
               </div>
+              <div className="rounded-xl border border-zinc-700 overflow-hidden">
+                <table className="w-full text-xs">
+                  <thead className="bg-zinc-800 border-b border-zinc-700">
+                    <tr>
+                      <th className="text-left px-3 py-2 text-zinc-500 font-medium w-1/5">Field</th>
+                      <th className="text-left px-3 py-2 text-zinc-500 font-medium w-2/5">Current</th>
+                      <th className="text-left px-3 py-2 text-zinc-500 font-medium w-2/5">Suggested</th>
+                      <th className="px-3 py-2 w-16" />
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {diffFields.map((key) => {
+                      const cur = component.propsJson[key];
+                      const sug = suggestion[key];
+                      const isAccepted = accepted[key] ?? true;
+                      const curStr = typeof cur === "object" ? JSON.stringify(cur) : String(cur ?? "—");
+                      const sugStr = typeof sug === "object" ? JSON.stringify(sug) : String(sug ?? "—");
+                      return (
+                        <tr key={key} className={cn("border-b border-zinc-800 last:border-0", isAccepted ? "bg-green-950/20" : "bg-zinc-900/50")}>
+                          <td className="px-3 py-2 text-zinc-300 font-mono">{key}</td>
+                          <td className="px-3 py-2 text-zinc-500 max-w-0 truncate">
+                            <span className="block truncate">{curStr}</span>
+                          </td>
+                          <td className="px-3 py-2 text-green-400 font-medium max-w-0 truncate">
+                            <span className="block truncate">{sugStr}</span>
+                          </td>
+                          <td className="px-3 py-2">
+                            <div className="flex gap-1 justify-end">
+                              <button
+                                onClick={() => setAccepted((a) => ({ ...a, [key]: true }))}
+                                title="Accept"
+                                className={cn("w-5 h-5 rounded flex items-center justify-center text-[10px] transition-colors", isAccepted ? "bg-green-500 text-white" : "bg-zinc-700 text-zinc-500 hover:bg-green-600 hover:text-white")}
+                              >✓</button>
+                              <button
+                                onClick={() => setAccepted((a) => ({ ...a, [key]: false }))}
+                                title="Reject"
+                                className={cn("w-5 h-5 rounded flex items-center justify-center text-[10px] transition-colors", !isAccepted ? "bg-red-500 text-white" : "bg-zinc-700 text-zinc-500 hover:bg-red-600 hover:text-white")}
+                              >✗</button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
               <div className="flex gap-2">
                 <button
-                  onClick={() => { onApply(suggestion); onClose(); }}
-                  className="flex-1 px-4 py-2 bg-green-600 hover:bg-green-500 text-white text-sm rounded-lg transition-colors"
+                  onClick={handleApplyAccepted}
+                  disabled={acceptedCount === 0}
+                  className="flex-1 px-4 py-2 bg-green-600 hover:bg-green-500 disabled:opacity-40 text-white text-sm rounded-lg transition-colors font-medium"
                 >
-                  Apply
+                  Apply {acceptedCount} accepted change{acceptedCount !== 1 ? "s" : ""}
                 </button>
-                <button onClick={() => setSuggestion(null)} className="px-4 py-2 text-zinc-400 hover:text-zinc-200 text-sm transition-colors">
+                <button onClick={() => setSuggestion(null)} className="px-4 py-2 text-zinc-500 hover:text-zinc-300 text-sm transition-colors">
                   Discard
                 </button>
               </div>
@@ -622,7 +699,12 @@ export function PageEditor() {
   const [previewMode, setPreviewMode] = useState(false);
   const [deviceMode, setDeviceMode] = useState<"desktop" | "tablet" | "mobile">("desktop");
   const [previewTheme, setPreviewTheme] = useState<"dark" | "light">("dark");
+  const [librarySearch, setLibrarySearch] = useState("");
+  const [previewKey, setPreviewKey] = useState(0);
   const lastVersionIdRef = useRef<number | null>(null);
+
+  const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
+  const previewUrl = `${BASE}/preview/${pageId}?t=${previewKey}`;
 
   useEffect(() => {
     const versionId = pageData?.version?.id ?? null;
@@ -703,6 +785,7 @@ export function PageEditor() {
   const handleSaveDraft = async () => {
     await saveDraftMut.mutateAsync({ pageId, components });
     toast({ description: "Draft saved" });
+    setPreviewKey((k) => k + 1);
   };
 
   const handleRollback = async (versionId: number) => {
@@ -855,23 +938,47 @@ export function PageEditor() {
           {/* Left: Component Library */}
           {!previewMode && (
             <div className="w-52 shrink-0 bg-zinc-900 border border-zinc-800 rounded-xl flex flex-col overflow-hidden">
-              <div className="px-4 py-3 border-b border-zinc-800">
-                <div className="text-xs font-semibold text-zinc-400 uppercase tracking-wider">Components</div>
-                <div className="text-[10px] text-zinc-600 mt-0.5">Drag onto canvas or click +</div>
+              <div className="px-3 py-3 border-b border-zinc-800">
+                <div className="text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-2">Components</div>
+                <input
+                  type="text"
+                  value={librarySearch}
+                  onChange={(e) => setLibrarySearch(e.target.value)}
+                  placeholder="Search…"
+                  className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-2.5 py-1.5 text-xs text-zinc-200 placeholder-zinc-600 focus:outline-none focus:border-violet-500 transition-colors"
+                />
               </div>
-              <div className="flex-1 overflow-y-auto p-2 space-y-0.5">
-                {COMPONENT_LIBRARY.map((item) => (
-                  <div key={item.type} className="relative group/lib">
-                    <LibraryDraggable item={item} />
-                    <button
-                      onClick={() => addComponent(item.type)}
-                      className="absolute right-2 top-1/2 -translate-y-1/2 w-5 h-5 rounded bg-violet-600/20 text-violet-400 hover:bg-violet-600/40 items-center justify-center hidden group-hover/lib:flex transition-all"
-                      title={`Add ${item.label}`}
-                    >
-                      <Plus className="w-3 h-3" />
-                    </button>
-                  </div>
-                ))}
+              <div className="flex-1 overflow-y-auto p-2">
+                {(() => {
+                  const filtered = COMPONENT_LIBRARY.filter((item) =>
+                    librarySearch === "" ||
+                    item.label.toLowerCase().includes(librarySearch.toLowerCase()) ||
+                    item.description.toLowerCase().includes(librarySearch.toLowerCase())
+                  );
+                  const categories = Array.from(new Set(filtered.map((i) => i.category)));
+                  if (filtered.length === 0) {
+                    return <div className="text-xs text-zinc-600 text-center py-4">No matches</div>;
+                  }
+                  return categories.map((cat) => (
+                    <div key={cat} className="mb-3">
+                      <div className="text-[9px] font-bold text-zinc-600 uppercase tracking-widest px-1 mb-1">{cat}</div>
+                      <div className="space-y-0.5">
+                        {filtered.filter((i) => i.category === cat).map((item) => (
+                          <div key={item.type} className="relative group/lib">
+                            <LibraryDraggable item={item} />
+                            <button
+                              onClick={() => addComponent(item.type)}
+                              className="absolute right-2 top-1/2 -translate-y-1/2 w-5 h-5 rounded bg-violet-600/20 text-violet-400 hover:bg-violet-600/40 items-center justify-center hidden group-hover/lib:flex transition-all"
+                              title={`Add ${item.label}`}
+                            >
+                              <Plus className="w-3 h-3" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ));
+                })()}
               </div>
             </div>
           )}
@@ -913,6 +1020,23 @@ export function PageEditor() {
               <div className="text-[10px] text-zinc-600">{components.length} section{components.length !== 1 ? "s" : ""} · Drag to reorder</div>
             </div>
 
+            {previewMode ? (
+              <div className="flex-1 flex flex-col overflow-hidden bg-zinc-950">
+                <div className={cn(
+                  "flex-1 mx-auto w-full transition-all duration-300 flex flex-col",
+                  deviceMode === "desktop" ? "max-w-full" : deviceMode === "tablet" ? "max-w-2xl" : "max-w-sm"
+                )}>
+                  <iframe
+                    key={previewKey}
+                    src={previewUrl}
+                    title="Page Preview"
+                    className="flex-1 w-full border-0 bg-black"
+                    style={{ minHeight: "100%" }}
+                    sandbox="allow-scripts allow-same-origin allow-forms"
+                  />
+                </div>
+              </div>
+            ) : (
             <div className={cn("flex-1 overflow-y-auto", previewTheme === "dark" ? "bg-zinc-950" : "bg-zinc-100")}>
               <div className={cn(
                 "mx-auto transition-all duration-300",
@@ -944,6 +1068,7 @@ export function PageEditor() {
                 </CanvasDropZone>
               </div>
             </div>
+            )}
           </div>
 
           {/* Right: Properties + Version History */}

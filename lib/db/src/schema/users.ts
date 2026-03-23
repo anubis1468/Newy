@@ -23,6 +23,7 @@ export const usersTable = pgTable("users", {
   birthYear: integer("birth_year"),
   stripeCustomerId: text("stripe_customer_id"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
+  lastActiveAt: timestamp("last_active_at"),
 });
 
 export const insertUserSchema = createInsertSchema(usersTable).omit({

@@ -75,6 +75,7 @@ router.get("/admin/users", canEdit, async (req, res): Promise<void> => {
         avatarUrl: usersTable.avatarUrl,
         plan: usersTable.plan,
         createdAt: usersTable.createdAt,
+        lastActiveAt: usersTable.lastActiveAt,
       })
       .from(usersTable)
       .$dynamic();
@@ -457,6 +458,31 @@ router.get("/admin/analytics/subscriptions", isAdmin, async (_req, res): Promise
     FROM users
     GROUP BY DATE(created_at)
     ORDER BY date ASC
+  `);
+  res.json(result.rows);
+});
+
+router.get("/admin/analytics/model-time", isAdmin, async (_req, res): Promise<void> => {
+  const days = 14;
+  const start = new Date();
+  start.setDate(start.getDate() - days);
+  const result = await db.execute(sql`
+    SELECT DATE(created_at) as date, COALESCE(model, 'unknown') as model, COUNT(*) as count
+    FROM messages
+    WHERE role = 'assistant' AND created_at >= ${start}
+    GROUP BY DATE(created_at), model
+    ORDER BY date ASC, count DESC
+  `);
+  res.json(result.rows);
+});
+
+router.get("/admin/analytics/top-prompts", isAdmin, async (_req, res): Promise<void> => {
+  const result = await db.execute(sql`
+    SELECT content, LENGTH(content) as length, created_at
+    FROM messages
+    WHERE role = 'user' AND content IS NOT NULL AND TRIM(content) != ''
+    ORDER BY LENGTH(content) DESC
+    LIMIT 10
   `);
   res.json(result.rows);
 });

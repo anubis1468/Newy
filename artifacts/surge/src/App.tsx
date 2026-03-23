@@ -26,6 +26,10 @@ import { AdminAnnouncements } from "@/pages/admin/announcements";
 import { AdminModeration } from "@/pages/admin/moderation";
 import { AdminAnalytics } from "@/pages/admin/analytics";
 
+// Public/Preview Pages
+import { PreviewPage } from "@/pages/preview-page";
+import { PublicPage } from "@/pages/public-page";
+
 const queryClient = new QueryClient();
 
 interface ProtectedRouteProps {
@@ -157,6 +161,11 @@ function AppRoutes() {
       <Route path="/admin/announcements" element={<ProtectedRoute component={AdminAnnouncements} />} />
       <Route path="/admin/moderation" element={<ProtectedRoute component={AdminModeration} />} />
       <Route path="/admin/analytics" element={<ProtectedRoute component={AdminAnalytics} />} />
+
+      {/* Public marketing pages rendered from page builder */}
+      <Route path="/p/:slug" element={<PublicPage />} />
+      {/* Draft preview for editor iframe */}
+      <Route path="/preview/:id" element={<ProtectedRoute component={PreviewPage} />} />
 
       <Route path="/" element={<Navigate to="/chat" replace />} />
       <Route path="*" element={<NotFound />} />
