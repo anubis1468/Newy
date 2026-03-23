@@ -15,7 +15,7 @@ export function useChatStream() {
 
   const streamMessage = useCallback(async (
     conversationId: number, 
-    payload: { content: string, model: string, attachmentText?: string | null, attachmentImageBase64?: string | null }
+    payload: { content: string, model: string, isPrivate?: boolean, attachmentText?: string | null, attachmentImageBase64?: string | null }
   ) => {
     setIsStreaming(true);
     setStreamedContent("");

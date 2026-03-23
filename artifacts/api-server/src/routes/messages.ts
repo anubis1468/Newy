@@ -145,26 +145,23 @@ router.post("/conversations/:id/messages", async (req: Request, res: Response): 
     .orderBy(messagesTable.createdAt);
 
   const hasAttachment = Boolean(attachmentText || attachmentImageBase64);
+  const privateMode = Boolean(isPrivate);
 
-  await db.insert(messagesTable).values({
-    conversationId: convId,
-    role: "user",
-    content,
-    model,
-    hasAttachment,
-  });
-
-  if (isPrivate !== undefined) {
-    await db
-      .update(conversationsTable)
-      .set({ isPrivate: Boolean(isPrivate), updatedAt: new Date() })
-      .where(eq(conversationsTable.id, convId));
-  } else {
-    await db
-      .update(conversationsTable)
-      .set({ updatedAt: new Date() })
-      .where(eq(conversationsTable.id, convId));
+  // In private mode, skip persisting the user message
+  if (!privateMode) {
+    await db.insert(messagesTable).values({
+      conversationId: convId,
+      role: "user",
+      content,
+      model,
+      hasAttachment,
+    });
   }
+
+  await db
+    .update(conversationsTable)
+    .set({ isPrivate: privateMode, updatedAt: new Date() })
+    .where(eq(conversationsTable.id, convId));
 
   res.setHeader("Content-Type", "text/event-stream");
   res.setHeader("Cache-Control", "no-cache");
@@ -208,18 +205,21 @@ router.post("/conversations/:id/messages", async (req: Request, res: Response): 
   try {
     const fullContent = await streamPollinationsChat(chatMessages, model, res);
 
-    await db.insert(messagesTable).values({
-      conversationId: convId,
-      role: "assistant",
-      content: fullContent || "I'm sorry, I couldn't generate a response. Please try again.",
-      model,
-      hasAttachment: false,
-    });
+    // In private mode, skip persisting the assistant response
+    if (!privateMode) {
+      await db.insert(messagesTable).values({
+        conversationId: convId,
+        role: "assistant",
+        content: fullContent || "I'm sorry, I couldn't generate a response. Please try again.",
+        model,
+        hasAttachment: false,
+      });
 
-    await db
-      .update(conversationsTable)
-      .set({ updatedAt: new Date() })
-      .where(eq(conversationsTable.id, convId));
+      await db
+        .update(conversationsTable)
+        .set({ updatedAt: new Date() })
+        .where(eq(conversationsTable.id, convId));
+    }
 
     res.write(`data: ${JSON.stringify({ done: true })}\n\n`);
     res.end();

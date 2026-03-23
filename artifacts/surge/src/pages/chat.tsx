@@ -4,7 +4,7 @@ import { AppLayout } from "@/components/layout";
 import { useGetConversation, useCreateConversation, Message, getGetConversationQueryKey } from "@workspace/api-client-react";
 import { useChatStream } from "@/hooks/use-chat-stream";
 import { useAppContext } from "@/hooks/use-app-context";
-import { Paperclip, Mic, ArrowUp, X, Sparkles, Code, PenTool, Search as SearchIcon, FileText, Loader2 } from "lucide-react";
+import { Paperclip, Mic, ArrowUp, X, Sparkles, Code, PenTool, Search as SearchIcon, FileText, Loader2, Lock, ChevronDown } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { cn } from "@/lib/utils";
@@ -23,7 +23,7 @@ export function ChatPage() {
   const conversationId = id ? parseInt(id, 10) : null;
 
   const [input, setInput] = useState("");
-  const { model } = useAppContext();
+  const { model, setModel, isPrivate, setIsPrivate } = useAppContext();
   const [attachment, setAttachment] = useState<UploadedFile | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -95,6 +95,7 @@ export function ChatPage() {
       await streamMessage(activeId, {
         content: userText,
         model,
+        isPrivate,
         attachmentImageBase64,
         attachmentText,
       });
@@ -241,8 +242,8 @@ export function ChatPage() {
                 target.style.height = `${Math.min(target.scrollHeight, 200)}px`;
               }}
             />
-            <div className="flex items-center justify-between px-2 pb-1 pt-2">
-              <div className="flex items-center gap-1">
+            <div className="flex items-center justify-between px-2 pb-1 pt-1 gap-2">
+              <div className="flex items-center gap-1 flex-wrap">
                 <input
                   ref={fileInputRef}
                   type="file"
@@ -255,18 +256,48 @@ export function ChatPage() {
                   onClick={() => fileInputRef.current?.click()}
                   disabled={isUploading}
                   className="p-2 text-muted-foreground hover:text-foreground hover:bg-accent rounded-full transition-colors disabled:opacity-50"
+                  title="Attach file"
                 >
                   {isUploading ? <Loader2 className="w-5 h-5 animate-spin" /> : <Paperclip className="w-5 h-5" />}
                 </button>
-                <Link to="/voice" className="p-2 text-muted-foreground hover:text-foreground hover:bg-accent rounded-full transition-colors block">
+                <Link to="/voice" className="p-2 text-muted-foreground hover:text-foreground hover:bg-accent rounded-full transition-colors block" title="Voice input">
                   <Mic className="w-5 h-5" />
                 </Link>
+                {/* Model selector */}
+                <div className="relative">
+                  <select
+                    value={model}
+                    onChange={(e) => setModel(e.target.value as typeof model)}
+                    className="appearance-none text-xs font-medium pl-2.5 pr-6 py-1.5 rounded-full border border-border bg-background text-muted-foreground hover:text-foreground hover:bg-accent transition-colors cursor-pointer outline-none"
+                  >
+                    <option value="auto">Auto</option>
+                    <option value="fast">Fast</option>
+                    <option value="expert">Expert</option>
+                    <option value="heavy">Deep Think</option>
+                  </select>
+                  <ChevronDown className="absolute right-1.5 top-1/2 -translate-y-1/2 w-3 h-3 text-muted-foreground pointer-events-none" />
+                </div>
+                {/* Private mode toggle */}
+                <button
+                  type="button"
+                  onClick={() => setIsPrivate(!isPrivate)}
+                  title={isPrivate ? "Private mode on — responses won't be saved" : "Enable private mode"}
+                  className={cn(
+                    "flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-full border transition-colors",
+                    isPrivate
+                      ? "bg-amber-500/10 border-amber-500/50 text-amber-500"
+                      : "border-border text-muted-foreground hover:bg-accent hover:text-foreground"
+                  )}
+                >
+                  <Lock className="w-3.5 h-3.5" />
+                  {isPrivate ? "Private" : "Public"}
+                </button>
               </div>
               <button
                 onClick={handleSend}
                 disabled={(!input.trim() && !attachment) || isStreaming}
                 className={cn(
-                  "p-2 rounded-full flex items-center justify-center transition-all duration-300",
+                  "p-2 rounded-full flex items-center justify-center transition-all duration-300 shrink-0",
                   (input.trim() || attachment) && !isStreaming
                     ? "bg-primary text-primary-foreground shadow-md hover:scale-105"
                     : "bg-accent text-muted-foreground opacity-50 cursor-not-allowed"

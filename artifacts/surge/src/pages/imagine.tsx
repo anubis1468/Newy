@@ -23,6 +23,9 @@ export function ImaginePage() {
   const [ratio, setRatio] = useState("1:1");
   const [quality, setQuality] = useState<"standard"|"hd">("standard");
   const [style, setStyle] = useState<"vivid"|"natural"|"anime">("vivid");
+  const [videoRatio, setVideoRatio] = useState("16:9");
+  const [videoDuration, setVideoDuration] = useState<"3s"|"5s"|"10s">("5s");
+  const [lastPrompt, setLastPrompt] = useState("");
 
   const discoverImages = Array.from({ length: 12 }).map((_, i) => 
     `https://image.pollinations.ai/prompt/masterpiece%20digital%20art%20concept?seed=${1000 + i}&width=400&height=400&nologo=true`
@@ -31,16 +34,21 @@ export function ImaginePage() {
   const handleGenerate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!prompt.trim()) return;
-    
+
+    const currentPrompt = prompt.trim();
     setIsGenerating(true);
     setGeneratedImage(null);
     setGeneratedVideo(null);
+    setLastPrompt(currentPrompt);
 
     if (mode === "video") {
-      const encodedPrompt = encodeURIComponent(prompt);
-      const pollinationsVideoUrl = `https://image.pollinations.ai/prompt/${encodedPrompt}?width=512&height=288&seed=${Math.floor(Math.random() * 10000)}&nologo=true`;
+      const encodedPrompt = encodeURIComponent(currentPrompt);
+      let vWidth = 1024, vHeight = 576;
+      if (videoRatio === "9:16") { vWidth = 576; vHeight = 1024; }
+      if (videoRatio === "1:1") { vWidth = 1024; vHeight = 1024; }
+      const pollinationsVideoUrl = `https://image.pollinations.ai/prompt/${encodedPrompt}?width=${vWidth}&height=${vHeight}&seed=${Math.floor(Math.random() * 10000)}&nologo=true`;
       try {
-        const res = await fetch(`/api/imagine/video?prompt=${encodedPrompt}`);
+        const res = await fetch(`/api/imagine/video?prompt=${encodedPrompt}&ratio=${videoRatio}&duration=${videoDuration}`);
         if (res.ok) {
           const data = await res.json() as { url: string };
           setGeneratedVideo(data.url);
@@ -56,7 +64,7 @@ export function ImaginePage() {
       if (ratio === "2:3") { width = 768; height = 1152; }
       const enhance = quality === "hd" ? "&enhance=true" : "";
       const styleParam = style !== "vivid" ? `&model=${style}` : "";
-      const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=${width}&height=${height}&nologo=true&seed=${Math.floor(Math.random() * 10000)}${enhance}${styleParam}`;
+      const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(currentPrompt)}?width=${width}&height=${height}&nologo=true&seed=${Math.floor(Math.random() * 10000)}${enhance}${styleParam}`;
       setGeneratedImage(url);
     }
 
@@ -169,6 +177,21 @@ export function ImaginePage() {
                     </div>
                   </>
                 )}
+                {mode === 'video' && (
+                  <>
+                    <div className="flex gap-1">
+                      {(['16:9', '9:16', '1:1'] as const).map(r => (
+                        <button key={r} onClick={() => setVideoRatio(r)} className={cn("px-2 py-1 rounded-md text-xs font-medium border transition-colors", videoRatio === r ? "bg-primary/10 border-primary text-primary" : "border-border text-muted-foreground hover:bg-accent")}>{r}</button>
+                      ))}
+                    </div>
+                    <div className="w-px h-4 bg-border/50" />
+                    <div className="flex gap-1">
+                      {(['3s', '5s', '10s'] as const).map(d => (
+                        <button key={d} onClick={() => setVideoDuration(d)} className={cn("px-2 py-1 rounded-md text-xs font-medium border transition-colors", videoDuration === d ? "bg-primary/10 border-primary text-primary" : "border-border text-muted-foreground hover:bg-accent")}>{d}</button>
+                      ))}
+                    </div>
+                  </>
+                )}
               </div>
             </div>
 
@@ -229,22 +252,48 @@ export function ImaginePage() {
                   )}
                 </motion.div>
 
-                <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.2 }} className="mt-8 flex gap-4">
+                <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.2 }} className="mt-8 flex gap-3 flex-wrap justify-center">
                   <a
                     href={generatedVideo ?? generatedImage ?? "#"}
                     download
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex items-center gap-2 px-6 py-3 bg-primary text-primary-foreground rounded-xl font-semibold shadow-lg hover:opacity-90"
+                    className="flex items-center gap-2 px-5 py-2.5 bg-primary text-primary-foreground rounded-xl font-semibold shadow-lg hover:opacity-90"
                   >
-                    <Download className="w-5 h-5" /> Download
+                    <Download className="w-4 h-4" /> Download
                   </a>
                   <button
                     onClick={() => { navigator.clipboard.writeText(generatedVideo ?? generatedImage ?? ""); }}
-                    className="flex items-center gap-2 px-6 py-3 bg-card border border-border text-foreground rounded-xl font-semibold shadow-sm hover:bg-accent"
+                    className="flex items-center gap-2 px-5 py-2.5 bg-card border border-border text-foreground rounded-xl font-semibold shadow-sm hover:bg-accent"
                   >
-                    <Copy className="w-5 h-5" /> Copy Link
+                    <Copy className="w-4 h-4" /> Copy Link
                   </button>
+                  <button
+                    onClick={() => {
+                      const url = generatedVideo ?? generatedImage ?? "";
+                      if (navigator.share) {
+                        navigator.share({ title: "Generated by Surge", url }).catch(() => navigator.clipboard.writeText(url));
+                      } else {
+                        navigator.clipboard.writeText(url);
+                      }
+                    }}
+                    className="flex items-center gap-2 px-5 py-2.5 bg-card border border-border text-foreground rounded-xl font-semibold shadow-sm hover:bg-accent"
+                  >
+                    <Sparkles className="w-4 h-4" /> Share
+                  </button>
+                  {lastPrompt && (
+                    <button
+                      onClick={() => {
+                        setGeneratedImage(null);
+                        setGeneratedVideo(null);
+                        setPrompt(lastPrompt);
+                        document.getElementById("prompt-input")?.focus();
+                      }}
+                      className="flex items-center gap-2 px-5 py-2.5 bg-card border border-border text-foreground rounded-xl font-semibold shadow-sm hover:bg-accent"
+                    >
+                      <LayoutTemplate className="w-4 h-4" /> Use as Template
+                    </button>
+                  )}
                 </motion.div>
               </div>
             </motion.div>

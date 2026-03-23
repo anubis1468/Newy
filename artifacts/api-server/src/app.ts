@@ -76,9 +76,9 @@ app.use(
       tableName: "user_sessions",
       createTableIfMissing: false,
     }),
-    secret: (() => {
-      const s = process.env.SESSION_SECRET;
-      if (!s) throw new Error("SESSION_SECRET env var is required");
+    secret: process.env.SESSION_SECRET ?? (() => {
+      const s = require("crypto").randomBytes(32).toString("hex");
+      logger.warn("SESSION_SECRET not set — using ephemeral secret. Sessions will not survive restarts.");
       return s;
     })(),
     resave: false,

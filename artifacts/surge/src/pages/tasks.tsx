@@ -161,6 +161,17 @@ function TaskCard({
         {task.prompt}
       </p>
 
+      {/* Task run history */}
+      {task.lastResult && (
+        <div className="mb-4 p-3 bg-accent/30 rounded-xl border border-border/40">
+          <div className="text-xs text-muted-foreground mb-1 flex items-center gap-1.5">
+            <Clock className="w-3 h-3" />
+            <span>Last run: {formatTimeRelative(task.lastRunAt)}</span>
+          </div>
+          <p className="text-xs text-foreground/80 line-clamp-2 font-mono leading-relaxed">{task.lastResult}</p>
+        </div>
+      )}
+
       <div className="flex items-center justify-between text-xs font-medium pt-4 border-t border-border/50">
         <div className="flex items-center gap-2">
           <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-accent text-foreground">
@@ -172,7 +183,11 @@ function TaskCard({
           </div>
         </div>
         <div className="text-muted-foreground text-right">
-          <div>Next: {formatTimeRelative(task.nextRunAt)}</div>
+          {task.lastRunAt ? (
+            <div>Last: {formatTimeRelative(task.lastRunAt)}</div>
+          ) : (
+            <div>Next: {formatTimeRelative(task.nextRunAt)}</div>
+          )}
         </div>
       </div>
     </div>

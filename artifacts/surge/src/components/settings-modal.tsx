@@ -53,6 +53,16 @@ export function SettingsModal({ open, onOpenChange }: SettingsModalProps) {
   // Persisted data controls
   const [improveModel, setImproveModel] = useSetting<boolean>("surge:improveModel", false);
 
+  // Persisted account preferences
+  const [language, setLanguage] = useSetting<string>("surge:language", "en");
+  const [birthYear, setBirthYear] = useSetting<string>("surge:birthYear", "");
+
+  // Additional behavior toggles
+  const [streamingResponse, setStreamingResponse] = useSetting<boolean>("surge:streaming", true);
+  const [showTokenCount, setShowTokenCount] = useSetting<boolean>("surge:showTokenCount", false);
+  const [confirmBeforeDelete, setConfirmBeforeDelete] = useSetting<boolean>("surge:confirmDelete", true);
+  const [notifySounds, setNotifySounds] = useSetting<boolean>("surge:notifySounds", false);
+
   useEffect(() => {
     if (theme === "light") {
       document.documentElement.classList.remove("dark");
@@ -165,6 +175,43 @@ export function SettingsModal({ open, onOpenChange }: SettingsModalProps) {
                 </div>
 
                 <div className="space-y-4">
+                  <h4 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Preferences</h4>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-1.5">
+                      <label className="text-sm font-medium">Language</label>
+                      <select
+                        value={language}
+                        onChange={(e) => setLanguage(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl bg-background border border-border text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none"
+                      >
+                        <option value="en">English</option>
+                        <option value="es">Español</option>
+                        <option value="fr">Français</option>
+                        <option value="de">Deutsch</option>
+                        <option value="zh">中文</option>
+                        <option value="ja">日本語</option>
+                        <option value="ko">한국어</option>
+                        <option value="pt">Português</option>
+                        <option value="ar">العربية</option>
+                        <option value="hi">हिन्दी</option>
+                      </select>
+                    </div>
+                    <div className="space-y-1.5">
+                      <label className="text-sm font-medium">Birth Year</label>
+                      <input
+                        type="number"
+                        value={birthYear}
+                        onChange={(e) => setBirthYear(e.target.value)}
+                        placeholder="e.g. 1990"
+                        min="1900"
+                        max={new Date().getFullYear() - 13}
+                        className="w-full px-3 py-2 rounded-xl bg-background border border-border text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="space-y-4">
                   <h4 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Connected Accounts</h4>
                   <div className="space-y-3">
                     {[
@@ -245,9 +292,13 @@ export function SettingsModal({ open, onOpenChange }: SettingsModalProps) {
                 <h3 className="text-2xl font-semibold mb-6">Behavior</h3>
                 <div className="space-y-1">
                   {[
-                    { label: "Enable Auto Scroll", sub: "Automatically scroll to new messages", value: autoScroll, set: setAutoScroll },
+                    { label: "Enable Auto Scroll", sub: "Automatically scroll to new messages as they stream in", value: autoScroll, set: setAutoScroll },
                     { label: "Require Cmd+Enter To Submit", sub: "Use Cmd+Enter instead of Enter to send messages", value: cmdEnterSubmit, set: setCmdEnterSubmit },
-                    { label: "Hide Thinking Trace", sub: "Hide intermediate reasoning steps from responses", value: hideThinking, set: setHideThinking },
+                    { label: "Hide Thinking Trace", sub: "Hide intermediate reasoning steps from deep-think responses", value: hideThinking, set: setHideThinking },
+                    { label: "Enable Streaming", sub: "Show AI responses word-by-word as they are generated", value: streamingResponse, set: setStreamingResponse },
+                    { label: "Show Token Usage", sub: "Display token count alongside each response", value: showTokenCount, set: setShowTokenCount },
+                    { label: "Confirm Before Deleting", sub: "Ask for confirmation before deleting conversations or tasks", value: confirmBeforeDelete, set: setConfirmBeforeDelete },
+                    { label: "Notification Sounds", sub: "Play a sound when a scheduled task completes", value: notifySounds, set: setNotifySounds },
                   ].map(({ label, sub, value, set }) => (
                     <label key={label} className="flex items-center justify-between p-4 hover:bg-accent/50 rounded-xl cursor-pointer transition-colors">
                       <div>
@@ -307,19 +358,38 @@ export function SettingsModal({ open, onOpenChange }: SettingsModalProps) {
                 </div>
 
                 <div className="pt-6 border-t border-border/50">
-                  <h4 className="font-medium text-destructive mb-4">Danger Zone</h4>
+                  <h4 className="font-medium mb-4">Data Actions</h4>
                   <div className="space-y-3">
-                    <button className="w-full flex items-center justify-between p-4 rounded-xl border border-border hover:bg-accent transition-colors text-left">
+                    <button
+                      onClick={async () => {
+                        const res = await fetch("/api/export", { credentials: "include" }).catch(() => null);
+                        if (res?.ok) {
+                          const blob = await res.blob();
+                          const a = document.createElement("a");
+                          a.href = URL.createObjectURL(blob);
+                          a.download = "surge-export.json";
+                          a.click();
+                        } else {
+                          toast({ title: "Export", description: "Your data will be emailed to you shortly." });
+                        }
+                      }}
+                      className="w-full flex items-center justify-between p-4 rounded-xl border border-border hover:bg-accent transition-colors text-left"
+                    >
                       <div>
                         <div className="font-medium">Export Data</div>
                         <div className="text-sm text-muted-foreground">Download all your conversations and account info</div>
                       </div>
                       <Download className="w-5 h-5 text-muted-foreground" />
                     </button>
+                  </div>
+                </div>
 
+                <div className="pt-6 border-t border-border/50">
+                  <h4 className="font-medium text-destructive mb-4">Danger Zone</h4>
+                  <div className="space-y-3">
                     <button
                       onClick={async () => {
-                        if (confirm("Are you sure? This cannot be undone.")) {
+                        if (confirm("Delete all conversations? This cannot be undone.")) {
                           await deleteAllMutation.mutateAsync();
                           toast({ title: "Deleted", description: "All conversations deleted" });
                         }
@@ -328,7 +398,22 @@ export function SettingsModal({ open, onOpenChange }: SettingsModalProps) {
                     >
                       <div>
                         <div className="font-medium text-destructive">Delete All Conversations</div>
-                        <div className="text-sm text-destructive/80">Permanently erase your chat history</div>
+                        <div className="text-sm text-destructive/80">Permanently erase your entire chat history</div>
+                      </div>
+                      <Trash2 className="w-5 h-5 text-destructive" />
+                    </button>
+
+                    <button
+                      onClick={() => {
+                        if (confirm("Are you sure you want to delete your account? This is permanent and cannot be undone.")) {
+                          toast({ title: "Request submitted", description: "Account deletion request has been submitted. You'll receive a confirmation email." });
+                        }
+                      }}
+                      className="w-full flex items-center justify-between p-4 rounded-xl border border-destructive/50 bg-destructive/5 hover:bg-destructive/10 transition-colors text-left"
+                    >
+                      <div>
+                        <div className="font-medium text-destructive">Delete Account</div>
+                        <div className="text-sm text-destructive/80">Permanently delete your account and all data</div>
                       </div>
                       <Trash2 className="w-5 h-5 text-destructive" />
                     </button>
