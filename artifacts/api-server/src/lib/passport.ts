@@ -58,6 +58,8 @@ const TWITTER_CLIENT_SECRET = process.env.TWITTER_CLIENT_SECRET;
 
 const BASE_URL = process.env.REPLIT_DEV_DOMAIN
   ? `https://${process.env.REPLIT_DEV_DOMAIN}`
+  : process.env.REPLIT_DOMAINS
+  ? `https://${process.env.REPLIT_DOMAINS.split(",")[0].trim()}`
   : process.env.BASE_URL ?? "http://localhost:5000";
 
 if (GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET) {

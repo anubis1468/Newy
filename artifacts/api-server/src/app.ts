@@ -41,8 +41,14 @@ const allowedOrigins = new Set<string>(
     process.env.REPLIT_DEV_DOMAIN
       ? `https://${process.env.REPLIT_DEV_DOMAIN}`
       : null,
+    // Production domains from Replit (comma-separated list)
+    ...(process.env.REPLIT_DOMAINS
+      ? process.env.REPLIT_DOMAINS.split(",").map((d) => `https://${d.trim()}`)
+      : []),
+    process.env.FRONTEND_ORIGIN ?? null,
     "http://localhost:5173",
     "http://localhost:3000",
+    "http://localhost:8080",
   ].filter(Boolean) as string[]
 );
 
