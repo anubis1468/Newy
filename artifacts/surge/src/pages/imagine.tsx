@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { AppLayout } from "@/components/layout";
-import { Sparkles, Download, Copy, LayoutTemplate, X, Image as ImageIcon, Video, Wand2, Search as SearchIcon } from "lucide-react";
+import { Sparkles, Download, Copy, LayoutTemplate, X, Image as ImageIcon, Video, Wand2, Search as SearchIcon, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { motion, AnimatePresence } from "framer-motion";
 
@@ -18,30 +18,46 @@ export function ImaginePage() {
   const [prompt, setPrompt] = useState("");
   const [isGenerating, setIsGenerating] = useState(false);
   const [generatedImage, setGeneratedImage] = useState<string | null>(null);
+  const [generatedVideo, setGeneratedVideo] = useState<string | null>(null);
   const [mode, setMode] = useState<"image"|"video">("image");
   const [ratio, setRatio] = useState("1:1");
 
-  // Generate a batch of placeholder images for Discover
   const discoverImages = Array.from({ length: 12 }).map((_, i) => 
     `https://image.pollinations.ai/prompt/masterpiece%20digital%20art%20concept?seed=${1000 + i}&width=400&height=400&nologo=true`
   );
 
-  const handleGenerate = (e: React.FormEvent) => {
+  const handleGenerate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!prompt.trim()) return;
     
     setIsGenerating(true);
-    // Simulate generation delay
-    setTimeout(() => {
+    setGeneratedImage(null);
+    setGeneratedVideo(null);
+
+    if (mode === "video") {
+      const encodedPrompt = encodeURIComponent(prompt);
+      const pollinationsVideoUrl = `https://image.pollinations.ai/prompt/${encodedPrompt}?width=512&height=288&seed=${Math.floor(Math.random() * 10000)}&nologo=true`;
+      try {
+        const res = await fetch(`/api/imagine/video?prompt=${encodedPrompt}`);
+        if (res.ok) {
+          const data = await res.json() as { url: string };
+          setGeneratedVideo(data.url);
+        } else {
+          setGeneratedImage(pollinationsVideoUrl);
+        }
+      } catch {
+        setGeneratedImage(pollinationsVideoUrl);
+      }
+    } else {
       let width = 1024, height = 1024;
       if (ratio === "16:9") { width = 1024; height = 576; }
       if (ratio === "2:3") { width = 768; height = 1152; }
-      
       const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=${width}&height=${height}&nologo=true&seed=${Math.floor(Math.random() * 10000)}`;
       setGeneratedImage(url);
-      setIsGenerating(false);
-      setPrompt("");
-    }, 1500);
+    }
+
+    setIsGenerating(false);
+    setPrompt("");
   };
 
   return (
@@ -161,13 +177,16 @@ export function ImaginePage() {
 
         {/* Results Modal */}
         <AnimatePresence>
-          {generatedImage && (
+          {(generatedImage || generatedVideo) && (
             <motion.div 
               initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
               className="fixed inset-0 z-50 bg-background/95 backdrop-blur-xl flex items-center justify-center p-4 sm:p-12"
             >
               <div className="relative max-w-5xl w-full h-full flex flex-col items-center justify-center">
-                <button onClick={() => setGeneratedImage(null)} className="absolute top-4 right-4 p-3 bg-card border border-border rounded-full hover:bg-accent transition-colors z-10">
+                <button
+                  onClick={() => { setGeneratedImage(null); setGeneratedVideo(null); }}
+                  className="absolute top-4 right-4 p-3 bg-card border border-border rounded-full hover:bg-accent transition-colors z-10"
+                >
                   <X className="w-6 h-6" />
                 </button>
                 
@@ -175,14 +194,33 @@ export function ImaginePage() {
                   initial={{ scale: 0.9, y: 20 }} animate={{ scale: 1, y: 0 }}
                   className="relative rounded-2xl overflow-hidden border border-border/50 shadow-2xl max-h-[80vh] flex items-center justify-center bg-card/50"
                 >
-                  <img src={generatedImage} className="max-w-full max-h-full object-contain" />
+                  {generatedVideo ? (
+                    <video
+                      src={generatedVideo}
+                      className="max-w-full max-h-full object-contain"
+                      controls
+                      autoPlay
+                      loop
+                    />
+                  ) : (
+                    <img src={generatedImage!} className="max-w-full max-h-full object-contain" />
+                  )}
                 </motion.div>
 
                 <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.2 }} className="mt-8 flex gap-4">
-                  <button className="flex items-center gap-2 px-6 py-3 bg-primary text-primary-foreground rounded-xl font-semibold shadow-lg hover:opacity-90">
-                    <Download className="w-5 h-5" /> Download HD
-                  </button>
-                  <button className="flex items-center gap-2 px-6 py-3 bg-card border border-border text-foreground rounded-xl font-semibold shadow-sm hover:bg-accent">
+                  <a
+                    href={generatedVideo ?? generatedImage ?? "#"}
+                    download
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center gap-2 px-6 py-3 bg-primary text-primary-foreground rounded-xl font-semibold shadow-lg hover:opacity-90"
+                  >
+                    <Download className="w-5 h-5" /> Download
+                  </a>
+                  <button
+                    onClick={() => { navigator.clipboard.writeText(generatedVideo ?? generatedImage ?? ""); }}
+                    className="flex items-center gap-2 px-6 py-3 bg-card border border-border text-foreground rounded-xl font-semibold shadow-sm hover:bg-accent"
+                  >
                     <Copy className="w-5 h-5" /> Copy Link
                   </button>
                 </motion.div>

@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import { Link, useRoute, useLocation } from "wouter";
 import { AppLayout } from "@/components/layout";
-import { useGetConversation, useCreateConversation } from "@workspace/api-client-react";
+import { useGetConversation, useCreateConversation, Message, getGetConversationQueryKey } from "@workspace/api-client-react";
 import { useChatStream } from "@/hooks/use-chat-stream";
 import { Paperclip, Mic, ArrowUp, X, Sparkles, Code, PenTool, Search as SearchIcon } from "lucide-react";
 import ReactMarkdown from "react-markdown";
@@ -18,7 +18,7 @@ export function ChatPage() {
   const [model] = useState<"auto"|"fast"|"expert"|"heavy">("auto");
   const messagesEndRef = useRef<HTMLDivElement>(null);
   
-  const { data: conversation, isLoading } = useGetConversation(conversationId || 0, { query: { enabled: !!conversationId } });
+  const { data: conversation, isLoading } = useGetConversation(conversationId || 0, { query: { queryKey: getGetConversationQueryKey(conversationId || 0), enabled: !!conversationId } });
   const createMutation = useCreateConversation();
   const { isStreaming, streamedContent, streamMessage } = useChatStream();
 
@@ -107,7 +107,7 @@ export function ChatPage() {
             </div>
           ) : (
             <div className="max-w-3xl mx-auto py-8 space-y-6">
-              {conversation?.messages?.map((msg) => (
+              {conversation?.messages?.map((msg: Message) => (
                 <motion.div 
                   initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
                   key={msg.id} 

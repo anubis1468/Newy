@@ -60,7 +60,11 @@ app.use(
       tableName: "user_sessions",
       createTableIfMissing: false,
     }),
-    secret: process.env.SESSION_SECRET ?? "surge-secret-change-in-prod",
+    secret: (() => {
+      const s = process.env.SESSION_SECRET;
+      if (!s) throw new Error("SESSION_SECRET env var is required");
+      return s;
+    })(),
     resave: false,
     saveUninitialized: false,
     cookie: {

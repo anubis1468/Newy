@@ -17,13 +17,14 @@ export function VoicePage() {
     if (!transcript.trim()) return;
     setIsSending(true);
     try {
-      // Simplified: create conv, then we'd normally stream, but here we just redirect
-      // and let the chat page handle initial state if we passed it via state, 
-      // but to keep it simple, we just create it and redirect.
       const newConv = await createMutation.mutateAsync({ 
-        data: { title: transcript.slice(0, 40) } 
+        data: { title: transcript.slice(0, 60) } 
       });
-      // In a real implementation, we'd fire the first message here before redirecting.
+      await fetch(`/api/conversations/${newConv.id}/messages`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ content: transcript, model: "auto" }),
+      });
       setLocation(`/chat/${newConv.id}`);
     } finally {
       setIsSending(false);
@@ -50,7 +51,6 @@ export function VoicePage() {
         <div className="flex-1 w-full flex flex-col items-center justify-center max-w-2xl mx-auto">
           
           <div className="relative mb-16 flex items-center justify-center">
-            {/* Animated rings when recording */}
             <AnimatePresence>
               {isRecording && (
                 <>

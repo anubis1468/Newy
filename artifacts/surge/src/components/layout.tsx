@@ -7,7 +7,7 @@ import {
   Plus, PanelLeftClose, PanelLeftOpen, ShieldAlert
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useListConversations, useGetTaskNotifications } from "@workspace/api-client-react";
+import { useListConversations, useGetTaskNotifications, getGetTaskNotificationsQueryKey, Conversation } from "@workspace/api-client-react";
 import { SettingsModal } from "./settings-modal";
 import { motion, AnimatePresence } from "framer-motion";
 
@@ -24,7 +24,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false);
 
   const { data: conversations } = useListConversations();
-  const { data: notifications } = useGetTaskNotifications({ query: { refetchInterval: 60000 } });
+  const { data: notifications } = useGetTaskNotifications({ query: { queryKey: getGetTaskNotificationsQueryKey(), refetchInterval: 60000 } });
 
   const isFreePlan = user?.plan === "free";
 
@@ -92,7 +92,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
             >
               <item.icon className={cn("w-5 h-5 shrink-0", location.startsWith(item.path) && "text-primary")} />
               {isSidebarOpen && <span className="truncate">{item.label}</span>}
-              {item.badge > 0 && (
+              {(item.badge ?? 0) > 0 && (
                 <span className={cn(
                   "absolute flex items-center justify-center bg-destructive text-destructive-foreground text-[10px] font-bold rounded-full",
                   isSidebarOpen ? "right-2 top-1/2 -translate-y-1/2 min-w-5 h-5 px-1.5" : "top-1 right-1 w-4 h-4"
@@ -107,7 +107,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
             <div className="mt-8 mb-4">
               <h4 className="px-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">Recent</h4>
               <div className="space-y-0.5">
-                {conversations.slice(0, 10).map((conv) => (
+                {conversations.slice(0, 10).map((conv: Conversation) => (
                   <Link 
                     key={conv.id} 
                     href={`/chat/${conv.id}`}

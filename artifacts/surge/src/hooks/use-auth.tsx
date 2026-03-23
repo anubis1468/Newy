@@ -1,13 +1,16 @@
-import { createContext, useContext, ReactNode, useEffect } from "react";
+import { createContext, useContext, ReactNode } from "react";
 import { useLocation } from "wouter";
 import { 
-  useGetMe, 
+  useGetMe,
+  getGetMeQueryKey,
   useLogin, 
   useRegister, 
   useLogout,
   AuthUser,
   LoginBody,
-  RegisterBody
+  RegisterBody,
+  LoginMutationError,
+  RegisterMutationError,
 } from "@workspace/api-client-react";
 import { useToast } from "@/components/ui/use-toast";
 
@@ -27,6 +30,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   
   const { data: user, isLoading, refetch } = useGetMe({
     query: {
+      queryKey: getGetMeQueryKey(),
       retry: false,
       staleTime: Infinity,
     }
@@ -38,10 +42,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         refetch();
         setLocation("/chat");
       },
-      onError: (error) => {
+      onError: (error: LoginMutationError) => {
         toast({
           title: "Login failed",
-          description: error.error?.error || "Invalid credentials",
+          description: error.data?.error || "Invalid credentials",
           variant: "destructive",
         });
       }
@@ -54,10 +58,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         refetch();
         setLocation("/chat");
       },
-      onError: (error) => {
+      onError: (error: RegisterMutationError) => {
         toast({
           title: "Registration failed",
-          description: error.error?.error || "Could not create account",
+          description: error.data?.error || "Could not create account",
           variant: "destructive",
         });
       }

@@ -37,7 +37,10 @@ router.post("/upload", upload.single("file"), async (req, res): Promise<void> =>
 
   if (mimetype === "application/pdf" || ext === ".pdf") {
     try {
-      const pdfParse = (await import("pdf-parse")).default;
+      type PdfParseResult = { text: string; numpages: number };
+      type PdfParseFn = (buf: Buffer) => Promise<PdfParseResult>;
+      const pdfMod = await import("pdf-parse") as unknown as { default?: PdfParseFn } | PdfParseFn;
+      const pdfParse: PdfParseFn = (typeof pdfMod === "function") ? pdfMod : (pdfMod as { default: PdfParseFn }).default;
       const data = await pdfParse(buffer);
       res.json({
         type: "text",
