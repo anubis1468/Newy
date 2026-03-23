@@ -9,14 +9,6 @@ import { eq, and, desc } from "drizzle-orm";
 
 const router: IRouter = Router();
 
-function requireAuth(req: Parameters<typeof router.get>[1] extends (req: infer R, ...rest: any[]) => any ? R : never, res: any): boolean {
-  if (!req.isAuthenticated || !req.isAuthenticated() || !req.user) {
-    res.status(401).json({ error: "Not authenticated" });
-    return false;
-  }
-  return true;
-}
-
 router.get("/conversations", async (req, res): Promise<void> => {
   if (!req.isAuthenticated() || !req.user) {
     res.status(401).json({ error: "Not authenticated" });

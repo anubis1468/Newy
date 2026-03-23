@@ -127,10 +127,17 @@ router.patch("/auth/me/profile", async (req, res): Promise<void> => {
 });
 
 const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID;
+const GOOGLE_CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET;
 const FACEBOOK_APP_ID = process.env.FACEBOOK_APP_ID;
+const FACEBOOK_APP_SECRET = process.env.FACEBOOK_APP_SECRET;
 const TWITTER_CLIENT_ID = process.env.TWITTER_CLIENT_ID;
+const TWITTER_CLIENT_SECRET = process.env.TWITTER_CLIENT_SECRET;
 
-if (GOOGLE_CLIENT_ID) {
+const googleEnabled = Boolean(GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET);
+const facebookEnabled = Boolean(FACEBOOK_APP_ID && FACEBOOK_APP_SECRET);
+const twitterEnabled = Boolean(TWITTER_CLIENT_ID && TWITTER_CLIENT_SECRET);
+
+if (googleEnabled) {
   router.get(
     "/auth/google",
     passport.authenticate("google", { scope: ["profile", "email"] })
@@ -144,7 +151,7 @@ if (GOOGLE_CLIENT_ID) {
   );
 }
 
-if (FACEBOOK_APP_ID) {
+if (facebookEnabled) {
   router.get(
     "/auth/facebook",
     passport.authenticate("facebook", { scope: ["email", "public_profile"] })
@@ -160,7 +167,7 @@ if (FACEBOOK_APP_ID) {
   );
 }
 
-if (TWITTER_CLIENT_ID) {
+if (twitterEnabled) {
   router.get(
     "/auth/twitter",
     passport.authenticate("twitter", {
@@ -180,9 +187,9 @@ if (TWITTER_CLIENT_ID) {
 
 router.get("/auth/providers", (_req, res): void => {
   res.json({
-    google: Boolean(GOOGLE_CLIENT_ID),
-    facebook: Boolean(FACEBOOK_APP_ID),
-    twitter: Boolean(TWITTER_CLIENT_ID),
+    google: googleEnabled,
+    facebook: facebookEnabled,
+    twitter: twitterEnabled,
   });
 });
 

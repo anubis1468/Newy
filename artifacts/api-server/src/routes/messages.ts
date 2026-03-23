@@ -29,7 +29,6 @@ async function streamPollinationsChat(
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      "Authorization": "Bearer no-key",
     },
     body: JSON.stringify({
       model: pollinationsModel,
