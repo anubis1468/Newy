@@ -3,21 +3,31 @@ import { Link, useRoute, useLocation } from "wouter";
 import { AppLayout } from "@/components/layout";
 import { useGetConversation, useCreateConversation, Message, getGetConversationQueryKey } from "@workspace/api-client-react";
 import { useChatStream } from "@/hooks/use-chat-stream";
-import { Paperclip, Mic, ArrowUp, X, Sparkles, Code, PenTool, Search as SearchIcon } from "lucide-react";
+import { Paperclip, Mic, ArrowUp, X, Sparkles, Code, PenTool, Search as SearchIcon, FileText, Loader2 } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { cn } from "@/lib/utils";
 import { motion } from "framer-motion";
 
+interface UploadedFile {
+  type: "image" | "text";
+  content: string;
+  mimeType: string;
+  filename: string;
+}
+
 export function ChatPage() {
   const [match, params] = useRoute("/chat/:id");
   const [, setLocation] = useLocation();
   const conversationId = match ? parseInt(params.id, 10) : null;
-  
+
   const [input, setInput] = useState("");
   const [model] = useState<"auto"|"fast"|"expert"|"heavy">("auto");
+  const [attachment, setAttachment] = useState<UploadedFile | null>(null);
+  const [isUploading, setIsUploading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  
+
   const { data: conversation, isLoading } = useGetConversation(conversationId || 0, { query: { queryKey: getGetConversationQueryKey(conversationId || 0), enabled: !!conversationId } });
   const createMutation = useCreateConversation();
   const { isStreaming, streamedContent, streamMessage } = useChatStream();
@@ -30,19 +40,62 @@ export function ChatPage() {
     scrollToBottom();
   }, [conversation?.messages, streamedContent]);
 
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setIsUploading(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+
+      const res = await fetch("/api/upload", {
+        method: "POST",
+        body: formData,
+        credentials: "include",
+      });
+
+      if (!res.ok) {
+        const err = await res.json() as { error?: string };
+        console.error("Upload failed:", err.error);
+        return;
+      }
+
+      const data = await res.json() as UploadedFile;
+      setAttachment(data);
+    } catch (err) {
+      console.error("Upload error:", err);
+    } finally {
+      setIsUploading(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  };
+
+  const buildMessageContent = (): string => {
+    if (!attachment) return input;
+
+    if (attachment.type === "image") {
+      return `${input}\n\n[Attached image: ${attachment.filename}]\n${attachment.content}`;
+    }
+    if (attachment.type === "text") {
+      const excerpt = attachment.content.slice(0, 8000);
+      return `${input}\n\n[Attached file: ${attachment.filename}]\n\`\`\`\n${excerpt}\n\`\`\``;
+    }
+    return input;
+  };
+
   const handleSend = async () => {
-    if (!input.trim() || isStreaming) return;
-    const text = input;
+    if ((!input.trim() && !attachment) || isStreaming) return;
+    const text = buildMessageContent();
     setInput("");
+    setAttachment(null);
 
     let activeId = conversationId;
-    
+
     if (!activeId) {
-      // Create new conversation first
-      const newConv = await createMutation.mutateAsync({ data: { title: text.slice(0, 40) + (text.length > 40 ? "..." : "") } });
+      const title = (input || attachment?.filename || "New conversation").slice(0, 40);
+      const newConv = await createMutation.mutateAsync({ data: { title } });
       activeId = newConv.id;
-      // Note: we don't set location here immediately to avoid unmounting the component while streaming,
-      // but in a robust app we'd handle the URL update smoothly.
       setLocation(`/chat/${newConv.id}`, { replace: true });
     }
 
@@ -70,28 +123,28 @@ export function ChatPage() {
   return (
     <AppLayout>
       <div className="flex flex-col h-full relative">
-        
-        <div className="flex-1 overflow-y-auto pb-32 px-4 sm:px-8">
+
+        <div className="flex-1 overflow-y-auto pb-40 px-4 sm:px-8">
           {isNew && !isStreaming ? (
             <div className="h-full flex flex-col items-center justify-center max-w-2xl mx-auto mt-[-10vh]">
-              <motion.img 
+              <motion.img
                 initial={{ scale: 0.8, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}
                 transition={{ type: "spring", stiffness: 200, damping: 20 }}
-                src={`${import.meta.env.BASE_URL}images/logo.png`} 
-                alt="Surge" 
-                className="w-20 h-20 rounded-full shadow-2xl mb-8 border border-border/50" 
+                src={`${import.meta.env.BASE_URL}images/logo.png`}
+                alt="Surge"
+                className="w-20 h-20 rounded-full shadow-2xl mb-8 border border-border/50"
               />
-              <motion.h1 
+              <motion.h1
                 initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.1 }}
                 className="text-4xl font-bold tracking-tight mb-12 text-center"
               >
                 What's on your mind?
               </motion.h1>
-              
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full">
                 {suggestions.map((s, i) => (
-                  <motion.button 
+                  <motion.button
                     initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.2 + i * 0.05 }}
                     key={i}
                     onClick={() => { setInput(s.text); setTimeout(handleSend, 50); }}
@@ -108,9 +161,9 @@ export function ChatPage() {
           ) : (
             <div className="max-w-3xl mx-auto py-8 space-y-6">
               {conversation?.messages?.map((msg: Message) => (
-                <motion.div 
+                <motion.div
                   initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
-                  key={msg.id} 
+                  key={msg.id}
                   className={cn(
                     "flex w-full",
                     msg.role === "user" ? "justify-end" : "justify-start"
@@ -118,8 +171,8 @@ export function ChatPage() {
                 >
                   <div className={cn(
                     "max-w-[85%] rounded-3xl px-5 py-3.5",
-                    msg.role === "user" 
-                      ? "bg-primary text-primary-foreground ml-auto" 
+                    msg.role === "user"
+                      ? "bg-primary text-primary-foreground ml-auto"
                       : "bg-transparent text-foreground pl-0"
                   )}>
                     {msg.role === "assistant" && (
@@ -141,7 +194,7 @@ export function ChatPage() {
 
               {isStreaming && (
                 <div className="flex w-full justify-start">
-                   <div className="max-w-[85%] rounded-3xl py-3.5 pl-0">
+                  <div className="max-w-[85%] rounded-3xl py-3.5 pl-0">
                     <div className="flex items-center gap-2 mb-2">
                       <img src={`${import.meta.env.BASE_URL}images/logo.png`} className="w-5 h-5 rounded-full" />
                       <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Surge</span>
@@ -161,6 +214,22 @@ export function ChatPage() {
         {/* Floating Input Bar */}
         <div className="absolute bottom-6 left-0 right-0 px-4 flex justify-center pointer-events-none">
           <div className="w-full max-w-3xl bg-card border border-border/60 rounded-[2rem] shadow-2xl p-2 pointer-events-auto flex flex-col focus-within:border-primary/50 focus-within:ring-4 focus-within:ring-primary/10 transition-all duration-300">
+
+            {attachment && (
+              <div className="flex items-center gap-2 px-4 pt-2 pb-1">
+                <div className="flex items-center gap-2 px-3 py-1.5 bg-accent rounded-xl text-sm max-w-full overflow-hidden">
+                  <FileText className="w-4 h-4 shrink-0 text-primary" />
+                  <span className="truncate text-xs font-medium">{attachment.filename}</span>
+                  <button
+                    onClick={() => setAttachment(null)}
+                    className="ml-1 p-0.5 rounded-full hover:bg-background/50 transition-colors shrink-0"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </div>
+              </div>
+            )}
+
             <textarea
               value={input}
               onChange={(e) => setInput(e.target.value)}
@@ -177,20 +246,32 @@ export function ChatPage() {
             />
             <div className="flex items-center justify-between px-2 pb-1 pt-2">
               <div className="flex items-center gap-1">
-                <button className="p-2 text-muted-foreground hover:text-foreground hover:bg-accent rounded-full transition-colors">
-                  <Paperclip className="w-5 h-5" />
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*,.pdf,.txt,.md,.csv"
+                  className="hidden"
+                  onChange={handleFileChange}
+                />
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={isUploading}
+                  className="p-2 text-muted-foreground hover:text-foreground hover:bg-accent rounded-full transition-colors disabled:opacity-50"
+                >
+                  {isUploading ? <Loader2 className="w-5 h-5 animate-spin" /> : <Paperclip className="w-5 h-5" />}
                 </button>
                 <Link href="/voice" className="p-2 text-muted-foreground hover:text-foreground hover:bg-accent rounded-full transition-colors block">
                   <Mic className="w-5 h-5" />
                 </Link>
               </div>
-              <button 
+              <button
                 onClick={handleSend}
-                disabled={!input.trim() || isStreaming}
+                disabled={(!input.trim() && !attachment) || isStreaming}
                 className={cn(
                   "p-2 rounded-full flex items-center justify-center transition-all duration-300",
-                  input.trim() && !isStreaming 
-                    ? "bg-primary text-primary-foreground shadow-md hover:scale-105" 
+                  (input.trim() || attachment) && !isStreaming
+                    ? "bg-primary text-primary-foreground shadow-md hover:scale-105"
                     : "bg-accent text-muted-foreground opacity-50 cursor-not-allowed"
                 )}
               >

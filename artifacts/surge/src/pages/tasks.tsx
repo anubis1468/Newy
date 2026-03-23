@@ -123,7 +123,7 @@ function NewTaskModal({ open, onOpenChange }: { open: boolean, onOpenChange: (op
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <label className="text-sm font-medium text-muted-foreground">Schedule</label>
-              <select value={schedule} onChange={e=>setSchedule(e.target.value as any)} className="w-full px-4 py-2.5 bg-background border border-border rounded-xl outline-none appearance-none">
+              <select value={schedule} onChange={e=>setSchedule(e.target.value as "hourly"|"daily"|"weekly"|"monthly")} className="w-full px-4 py-2.5 bg-background border border-border rounded-xl outline-none appearance-none">
                 <option value="hourly">Hourly</option>
                 <option value="daily">Daily</option>
                 <option value="weekly">Weekly</option>
@@ -132,7 +132,7 @@ function NewTaskModal({ open, onOpenChange }: { open: boolean, onOpenChange: (op
             </div>
             <div className="space-y-1.5">
               <label className="text-sm font-medium text-muted-foreground">Model</label>
-              <select value={model} onChange={e=>setModel(e.target.value as any)} className="w-full px-4 py-2.5 bg-background border border-border rounded-xl outline-none appearance-none">
+              <select value={model} onChange={e=>setModel(e.target.value as "auto"|"fast"|"expert"|"heavy")} className="w-full px-4 py-2.5 bg-background border border-border rounded-xl outline-none appearance-none">
                 <option value="auto">Auto ⚡</option>
                 <option value="fast">Fast 🚀</option>
                 <option value="expert">Expert 🧠</option>

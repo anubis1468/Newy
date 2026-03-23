@@ -2,7 +2,7 @@ import passport from "passport";
 import { Strategy as LocalStrategy } from "passport-local";
 import { Strategy as GoogleStrategy } from "passport-google-oauth20";
 import { Strategy as FacebookStrategy } from "passport-facebook";
-import { Strategy as TwitterStrategy } from "passport-twitter";
+import { Strategy as TwitterOAuth2Strategy } from "@superfaceai/passport-twitter-oauth2";
 import bcrypt from "bcryptjs";
 import { db } from "@workspace/db";
 import { usersTable } from "@workspace/db/schema";
@@ -53,8 +53,8 @@ const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID;
 const GOOGLE_CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET;
 const FACEBOOK_APP_ID = process.env.FACEBOOK_APP_ID;
 const FACEBOOK_APP_SECRET = process.env.FACEBOOK_APP_SECRET;
-const TWITTER_CONSUMER_KEY = process.env.TWITTER_CONSUMER_KEY;
-const TWITTER_CONSUMER_SECRET = process.env.TWITTER_CONSUMER_SECRET;
+const TWITTER_CLIENT_ID = process.env.TWITTER_CLIENT_ID;
+const TWITTER_CLIENT_SECRET = process.env.TWITTER_CLIENT_SECRET;
 
 const BASE_URL = process.env.REPLIT_DEV_DOMAIN
   ? `https://${process.env.REPLIT_DEV_DOMAIN}`
@@ -174,20 +174,19 @@ if (FACEBOOK_APP_ID && FACEBOOK_APP_SECRET) {
   logger.warn("Facebook OAuth not configured (FACEBOOK_APP_ID/SECRET missing)");
 }
 
-if (TWITTER_CONSUMER_KEY && TWITTER_CONSUMER_SECRET) {
+if (TWITTER_CLIENT_ID && TWITTER_CLIENT_SECRET) {
   passport.use(
-    new TwitterStrategy(
+    new TwitterOAuth2Strategy(
       {
-        consumerKey: TWITTER_CONSUMER_KEY,
-        consumerSecret: TWITTER_CONSUMER_SECRET,
+        clientType: "confidential",
+        clientID: TWITTER_CLIENT_ID,
+        clientSecret: TWITTER_CLIENT_SECRET,
         callbackURL: `${BASE_URL}/api/auth/twitter/callback`,
-        includeEmail: true,
       },
-      async (_token, _tokenSecret, profile, done) => {
+      async (_accessToken: string, _refreshToken: string, profile: { id: string; displayName?: string; username?: string; photos?: Array<{ value: string }>; emails?: Array<{ value: string }> }, done: (err: Error | null, user?: Express.User | false) => void) => {
         try {
           const email = profile.emails?.[0]?.value;
-          const avatarUrl =
-            profile.photos?.[0]?.value?.replace("_normal", "") ?? null;
+          const avatarUrl = profile.photos?.[0]?.value ?? null;
           const displayName = profile.displayName ?? profile.username ?? "User";
 
           let [user] = await db
@@ -230,7 +229,7 @@ if (TWITTER_CONSUMER_KEY && TWITTER_CONSUMER_SECRET) {
   );
 } else {
   logger.warn(
-    "Twitter/X OAuth not configured (TWITTER_CONSUMER_KEY/SECRET missing)"
+    "Twitter/X OAuth2 not configured (TWITTER_CLIENT_ID/SECRET missing)"
   );
 }
 

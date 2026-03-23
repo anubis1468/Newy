@@ -128,7 +128,7 @@ router.patch("/auth/me/profile", async (req, res): Promise<void> => {
 
 const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID;
 const FACEBOOK_APP_ID = process.env.FACEBOOK_APP_ID;
-const TWITTER_CONSUMER_KEY = process.env.TWITTER_CONSUMER_KEY;
+const TWITTER_CLIENT_ID = process.env.TWITTER_CLIENT_ID;
 
 if (GOOGLE_CLIENT_ID) {
   router.get(
@@ -160,8 +160,13 @@ if (FACEBOOK_APP_ID) {
   );
 }
 
-if (TWITTER_CONSUMER_KEY) {
-  router.get("/auth/twitter", passport.authenticate("twitter"));
+if (TWITTER_CLIENT_ID) {
+  router.get(
+    "/auth/twitter",
+    passport.authenticate("twitter", {
+      scope: ["tweet.read", "users.read", "offline.access"],
+    })
+  );
   router.get(
     "/auth/twitter/callback",
     passport.authenticate("twitter", {
@@ -177,7 +182,7 @@ router.get("/auth/providers", (_req, res): void => {
   res.json({
     google: Boolean(GOOGLE_CLIENT_ID),
     facebook: Boolean(FACEBOOK_APP_ID),
-    twitter: Boolean(TWITTER_CONSUMER_KEY),
+    twitter: Boolean(TWITTER_CLIENT_ID),
   });
 });
 

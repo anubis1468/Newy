@@ -6,6 +6,7 @@ import messagesRouter from "./messages";
 import tasksRouter from "./tasks";
 import uploadRouter from "./upload";
 import billingRouter from "./billing";
+import imagineRouter from "./imagine";
 
 const router: IRouter = Router();
 
@@ -16,5 +17,6 @@ router.use(messagesRouter);
 router.use(tasksRouter);
 router.use(uploadRouter);
 router.use(billingRouter);
+router.use(imagineRouter);
 
 export default router;

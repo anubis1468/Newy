@@ -46,9 +46,25 @@ app.use(
   }),
 );
 
+const allowedOrigins = new Set<string>(
+  [
+    process.env.REPLIT_DEV_DOMAIN
+      ? `https://${process.env.REPLIT_DEV_DOMAIN}`
+      : null,
+    "http://localhost:5173",
+    "http://localhost:3000",
+  ].filter(Boolean) as string[]
+);
+
 app.use(
   cors({
-    origin: true,
+    origin: (origin, callback) => {
+      if (!origin || allowedOrigins.has(origin)) {
+        callback(null, true);
+      } else {
+        callback(new Error(`CORS: origin '${origin}' not allowed`));
+      }
+    },
     credentials: true,
   })
 );
