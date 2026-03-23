@@ -1,7 +1,8 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { useModerationFlags, useModerationAction } from "@/hooks/use-admin";
 import { AdminLayout } from "./layout";
-import { Shield, AlertTriangle, CheckCircle, Trash2, Ban, ChevronLeft, ChevronRight } from "lucide-react";
+import { Shield, AlertTriangle, CheckCircle, Trash2, Ban, ChevronLeft, ChevronRight, ExternalLink } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 const STATUS_COLORS: Record<string, string> = {
@@ -94,38 +95,49 @@ export function AdminModeration() {
                         {new Date(flag.createdAt).toLocaleDateString()}
                       </td>
                       <td className="px-4 py-3">
-                        {flag.status === "pending" && (
-                          <div className="flex items-center gap-1 justify-end">
-                            <button
-                              onClick={() => handleAction(flag.id, "dismiss")}
-                              className="flex items-center gap-1 px-2 py-1 text-xs text-green-400 hover:bg-green-500/10 rounded transition-colors"
-                              title="Dismiss"
-                            >
-                              <CheckCircle className="w-3.5 h-3.5" /> Dismiss
-                            </button>
-                            <button
-                              onClick={() => handleAction(flag.id, "delete_conversation")}
-                              className="flex items-center gap-1 px-2 py-1 text-xs text-red-400 hover:bg-red-500/10 rounded transition-colors"
-                              title="Delete conversation"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" /> Delete
-                            </button>
-                            <button
-                              onClick={() => handleAction(flag.id, "warn_user")}
-                              className="flex items-center gap-1 px-2 py-1 text-xs text-amber-400 hover:bg-amber-500/10 rounded transition-colors"
-                              title="Warn user"
-                            >
-                              <AlertTriangle className="w-3.5 h-3.5" /> Warn
-                            </button>
-                            <button
-                              onClick={() => handleAction(flag.id, "ban_user")}
-                              className="flex items-center gap-1 px-2 py-1 text-xs text-red-400 hover:bg-red-500/10 rounded transition-colors"
-                              title="Ban user"
-                            >
-                              <Ban className="w-3.5 h-3.5" /> Ban
-                            </button>
-                          </div>
-                        )}
+                        <div className="flex items-center gap-1 justify-end">
+                          <Link
+                            to={`/chat/${flag.conversationId}`}
+                            className="flex items-center gap-1 px-2 py-1 text-xs text-blue-400 hover:bg-blue-500/10 rounded transition-colors"
+                            title="View conversation"
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            <ExternalLink className="w-3.5 h-3.5" /> View
+                          </Link>
+                          {flag.status === "pending" && (
+                            <>
+                              <button
+                                onClick={() => handleAction(flag.id, "dismiss")}
+                                className="flex items-center gap-1 px-2 py-1 text-xs text-green-400 hover:bg-green-500/10 rounded transition-colors"
+                                title="Dismiss"
+                              >
+                                <CheckCircle className="w-3.5 h-3.5" /> Dismiss
+                              </button>
+                              <button
+                                onClick={() => handleAction(flag.id, "delete_conversation")}
+                                className="flex items-center gap-1 px-2 py-1 text-xs text-red-400 hover:bg-red-500/10 rounded transition-colors"
+                                title="Delete conversation"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" /> Delete
+                              </button>
+                              <button
+                                onClick={() => handleAction(flag.id, "warn_user")}
+                                className="flex items-center gap-1 px-2 py-1 text-xs text-amber-400 hover:bg-amber-500/10 rounded transition-colors"
+                                title="Warn user"
+                              >
+                                <AlertTriangle className="w-3.5 h-3.5" /> Warn
+                              </button>
+                              <button
+                                onClick={() => handleAction(flag.id, "ban_user")}
+                                className="flex items-center gap-1 px-2 py-1 text-xs text-red-400 hover:bg-red-500/10 rounded transition-colors"
+                                title="Ban user"
+                              >
+                                <Ban className="w-3.5 h-3.5" /> Ban
+                              </button>
+                            </>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   ))}

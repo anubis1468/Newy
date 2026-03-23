@@ -126,6 +126,16 @@ function SiteThemeApplier() {
       root.style.setProperty("--font-body", settings["font.body"]);
       document.body.style.fontFamily = settings["font.body"] + ", ui-sans-serif, system-ui, sans-serif";
     }
+    if (settings["font.heading"]) {
+      root.style.setProperty("--font-heading", settings["font.heading"]);
+      const style = document.getElementById("__surge-heading-font") ?? (() => {
+        const s = document.createElement("style");
+        s.id = "__surge-heading-font";
+        document.head.appendChild(s);
+        return s;
+      })();
+      style.textContent = `h1,h2,h3,h4,h5,h6,[class*="font-bold"],[class*="font-semibold"] { font-family: "${settings["font.heading"]}", ui-serif, Georgia, serif !important; }`;
+    }
     if (settings["button.radius"]) {
       const radii: Record<string, string> = { none: "0px", small: "4px", medium: "8px", large: "12px", full: "9999px" };
       root.style.setProperty("--radius", radii[settings["button.radius"]] ?? "8px");
@@ -157,6 +167,7 @@ function AppRoutes() {
       <Route path="/admin/users" element={<ProtectedRoute component={AdminUsers} />} />
       <Route path="/admin/pages" element={<ProtectedRoute component={AdminPages} />} />
       <Route path="/admin/editor/:id" element={<ProtectedRoute component={PageEditor} />} />
+      <Route path="/admin/pages/:id/edit" element={<ProtectedRoute component={PageEditor} />} />
       <Route path="/admin/design" element={<ProtectedRoute component={AdminDesign} />} />
       <Route path="/admin/announcements" element={<ProtectedRoute component={AdminAnnouncements} />} />
       <Route path="/admin/moderation" element={<ProtectedRoute component={AdminModeration} />} />

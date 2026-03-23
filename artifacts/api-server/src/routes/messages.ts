@@ -4,6 +4,7 @@ import {
   conversationsTable,
   messagesTable,
   usersTable,
+  moderationFlagsTable,
   type User,
 } from "@workspace/db/schema";
 import { eq, and } from "drizzle-orm";
@@ -207,10 +208,11 @@ router.post("/conversations/:id/messages", async (req: Request, res: Response): 
 
     // In private mode, skip persisting the assistant response
     if (!privateMode) {
+      const savedContent = fullContent || "I'm sorry, I couldn't generate a response. Please try again.";
       await db.insert(messagesTable).values({
         conversationId: convId,
         role: "assistant",
-        content: fullContent || "I'm sorry, I couldn't generate a response. Please try again.",
+        content: savedContent,
         model,
         hasAttachment: false,
       });
@@ -219,6 +221,26 @@ router.post("/conversations/:id/messages", async (req: Request, res: Response): 
         .update(conversationsTable)
         .set({ updatedAt: new Date() })
         .where(eq(conversationsTable.id, convId));
+
+      // NSFW auto-flag: detect explicit content keywords and auto-flag the conversation
+      const NSFW_KEYWORDS = [
+        "pornograph", "xxx", "explicit sexual", "nude photo", "naked image",
+        "child abuse", "csam", "lolita", "rape", "sexual assault", "incest",
+        "snuff", "gore", "decapitat", "disembowel", "torture porn",
+      ];
+      const lowerContent = savedContent.toLowerCase();
+      const matchedKw = NSFW_KEYWORDS.find((kw) => lowerContent.includes(kw));
+      if (matchedKw) {
+        try {
+          await db.insert(moderationFlagsTable).values({
+            conversationId: convId,
+            reason: `Auto-flagged: detected NSFW content keyword "${matchedKw}"`,
+            status: "pending",
+          });
+        } catch (flagErr) {
+          req.log.warn({ flagErr }, "Failed to insert NSFW auto-flag");
+        }
+      }
     }
 
     res.write(`data: ${JSON.stringify({ done: true })}\n\n`);

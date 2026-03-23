@@ -14,7 +14,7 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import {
-  GripVertical, Plus, Trash2, Eye, EyeOff, Save, Upload, Clock, Sparkles,
+  GripVertical, Plus, Trash2, Eye, Save, Upload, Clock, Sparkles,
   ChevronLeft, ChevronRight, X, Settings, History, Loader2, Wand2, AlertCircle, Globe,
   Monitor, Tablet, Smartphone, Sun, Moon
 } from "lucide-react";
@@ -355,6 +355,45 @@ function SortableCard({ component, isSelected, onSelect, onRemove, darkMode }: {
   );
 }
 
+function SortableLayerItem({ id, label, icon, isSelected, onSelect, onRemove }: {
+  id: string;
+  label: string;
+  icon: string;
+  isSelected: boolean;
+  onSelect: () => void;
+  onRemove: () => void;
+}) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id });
+  return (
+    <div
+      ref={setNodeRef}
+      style={{ transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.4 : 1 }}
+      onClick={onSelect}
+      className={cn(
+        "flex items-center gap-1.5 px-2 py-1.5 rounded-lg cursor-pointer group transition-colors",
+        isSelected ? "bg-violet-600/20 text-violet-300" : "hover:bg-zinc-800 text-zinc-400"
+      )}
+    >
+      <div
+        {...attributes}
+        {...listeners}
+        className="cursor-grab active:cursor-grabbing text-zinc-600 hover:text-zinc-400 transition-colors shrink-0"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <GripVertical className="w-3 h-3" />
+      </div>
+      <span className="text-sm shrink-0">{icon}</span>
+      <span className="text-xs flex-1 truncate">{label}</span>
+      <button
+        onClick={(e) => { e.stopPropagation(); onRemove(); }}
+        className="shrink-0 w-4 h-4 rounded text-zinc-600 hover:text-red-400 hover:bg-red-500/10 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all"
+      >
+        <X className="w-2.5 h-2.5" />
+      </button>
+    </div>
+  );
+}
+
 function PropsEditor({ component, onChange }: { component: ComponentDef; onChange: (props: Record<string, unknown>) => void }) {
   const libItem = COMPONENT_LIBRARY.find((c) => c.type === component.componentType);
   const props = component.propsJson;
@@ -487,11 +526,52 @@ function AiAssistModal({ component, onApply, onClose }: {
   onApply: (props: Record<string, unknown>) => void;
   onClose: () => void;
 }) {
+  const [tab, setTab] = useState<"text" | "image">("text");
   const [goal, setGoal] = useState("");
   const [loading, setLoading] = useState(false);
   const [suggestion, setSuggestion] = useState<Record<string, unknown> | null>(null);
   const [accepted, setAccepted] = useState<Record<string, boolean>>({});
+  // Image generation state
+  const [imgPrompt, setImgPrompt] = useState("");
+  const [imgLoading, setImgLoading] = useState(false);
+  const [generatedImgUrl, setGeneratedImgUrl] = useState<string | null>(null);
+  const [imgField, setImgField] = useState<string>("");
   const { toast } = useToast();
+
+  // Find image fields in the component props
+  const imageFields = Object.keys(component.propsJson ?? {}).filter((k) =>
+    k.toLowerCase().includes("image") || k.toLowerCase().includes("img") ||
+    k.toLowerCase().includes("src") || k.toLowerCase().includes("background") ||
+    k.toLowerCase().includes("photo") || k.toLowerCase().includes("url")
+  );
+
+  const handleGenerateImage = async () => {
+    if (!imgPrompt.trim()) return;
+    setImgLoading(true);
+    setGeneratedImgUrl(null);
+    try {
+      const encoded = encodeURIComponent(imgPrompt.trim());
+      const url = `https://image.pollinations.ai/prompt/${encoded}?width=800&height=450&nologo=true&seed=${Date.now()}`;
+      // Pre-load the image to confirm it loads
+      await new Promise<void>((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve();
+        img.onerror = () => reject(new Error("Image load failed"));
+        img.src = url;
+      });
+      setGeneratedImgUrl(url);
+    } catch {
+      toast({ description: "Image generation failed. Try a different prompt.", variant: "destructive" });
+    } finally {
+      setImgLoading(false);
+    }
+  };
+
+  const handleAcceptImage = () => {
+    if (!generatedImgUrl || !imgField) return;
+    onApply({ ...component.propsJson, [imgField]: generatedImgUrl });
+    onClose();
+  };
 
   const handleGenerate = async () => {
     if (!goal.trim()) return;
@@ -563,7 +643,94 @@ function AiAssistModal({ component, onApply, onClose }: {
           </button>
         </div>
 
+        {/* Tabs */}
+        <div className="flex border-b border-zinc-800 px-5 shrink-0">
+          <button
+            onClick={() => setTab("text")}
+            className={cn("px-3 py-2.5 text-xs font-medium border-b-2 -mb-px transition-colors", tab === "text" ? "border-violet-500 text-violet-400" : "border-transparent text-zinc-500 hover:text-zinc-300")}
+          >
+            Text &amp; Copy
+          </button>
+          <button
+            onClick={() => setTab("image")}
+            className={cn("px-3 py-2.5 text-xs font-medium border-b-2 -mb-px transition-colors", tab === "image" ? "border-violet-500 text-violet-400" : "border-transparent text-zinc-500 hover:text-zinc-300")}
+          >
+            Generate Image
+          </button>
+        </div>
+
         <div className="flex-1 overflow-y-auto p-5 space-y-4">
+          {tab === "image" ? (
+            <div className="space-y-4">
+              <div>
+                <label className="block text-xs text-zinc-400 mb-1.5">Image field to update</label>
+                {imageFields.length > 0 ? (
+                  <select
+                    value={imgField || imageFields[0]}
+                    onChange={(e) => setImgField(e.target.value)}
+                    className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2 text-sm text-zinc-100 focus:outline-none focus:border-violet-500"
+                  >
+                    {imageFields.map((f) => (
+                      <option key={f} value={f}>{f}</option>
+                    ))}
+                  </select>
+                ) : (
+                  <div className="text-xs text-zinc-500 bg-zinc-800/50 rounded-lg px-3 py-2">
+                    No image fields detected. The generated URL will be applied to <code className="text-violet-400">imageUrl</code>.
+                  </div>
+                )}
+              </div>
+              <div>
+                <label className="block text-xs text-zinc-400 mb-1.5">Image prompt</label>
+                <textarea
+                  value={imgPrompt}
+                  onChange={(e) => setImgPrompt(e.target.value)}
+                  rows={2}
+                  placeholder="e.g. Professional team of developers collaborating in a modern office, cinematic lighting"
+                  className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-violet-500 resize-none"
+                />
+              </div>
+              <button
+                onClick={() => void handleGenerateImage()}
+                disabled={imgLoading || !imgPrompt.trim()}
+                className="w-full flex items-center justify-center gap-2 px-4 py-2 bg-violet-600 hover:bg-violet-500 disabled:opacity-50 text-white text-sm rounded-lg transition-colors"
+              >
+                {imgLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
+                {imgLoading ? "Generating image…" : "Generate Image"}
+              </button>
+              {generatedImgUrl && (
+                <div className="space-y-3">
+                  <img
+                    src={generatedImgUrl}
+                    alt="AI generated"
+                    className="w-full rounded-lg border border-zinc-700 object-cover max-h-64"
+                  />
+                  <div className="flex gap-2">
+                    <button
+                      onClick={handleAcceptImage}
+                      className="flex-1 px-4 py-2 bg-green-600 hover:bg-green-500 text-white text-sm rounded-lg transition-colors font-medium"
+                    >
+                      Accept &amp; Apply
+                    </button>
+                    <button
+                      onClick={() => { setGeneratedImgUrl(null); setImgPrompt(""); }}
+                      className="px-4 py-2 text-zinc-500 hover:text-zinc-300 text-sm transition-colors"
+                    >
+                      Discard
+                    </button>
+                    <button
+                      onClick={() => void handleGenerateImage()}
+                      disabled={imgLoading}
+                      className="px-4 py-2 text-violet-400 hover:text-violet-300 text-sm transition-colors disabled:opacity-50"
+                    >
+                      Regenerate
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : (
+            <>
           <textarea
             value={goal}
             onChange={(e) => setGoal(e.target.value)}
@@ -657,6 +824,8 @@ function AiAssistModal({ component, onApply, onClose }: {
                 </button>
               </div>
             </div>
+          )}
+          </>
           )}
         </div>
       </div>
@@ -774,9 +943,9 @@ export function PageEditor() {
   const [showVersions, setShowVersions] = useState(false);
   const [showAiAssist, setShowAiAssist] = useState(false);
   const [showPublishModal, setShowPublishModal] = useState(false);
+  const [publishIssues, setPublishIssues] = useState<string[]>([]);
   const [scheduledAt, setScheduledAt] = useState("");
   const [showSeo, setShowSeo] = useState(false);
-  const [previewMode, setPreviewMode] = useState(false);
   const [deviceMode, setDeviceMode] = useState<"desktop" | "tablet" | "mobile">("desktop");
   const [previewTheme, setPreviewTheme] = useState<"dark" | "light">("dark");
   const [librarySearch, setLibrarySearch] = useState("");
@@ -819,9 +988,8 @@ export function PageEditor() {
   }, [components]);
 
   useEffect(() => {
-    if (!previewMode) return;
     sendPreviewUpdate();
-  }, [components, previewMode, sendPreviewUpdate]);
+  }, [components, sendPreviewUpdate]);
 
   useEffect(() => {
     const handler = (event: MessageEvent) => {
@@ -906,13 +1074,45 @@ export function PageEditor() {
 
   const handlePublishWithValidation = () => {
     const issues: string[] = [];
-    const hasHero = components.some((c) => c.componentType === "Hero");
-    if (components.length === 0) issues.push("Page has no components");
-    if (hasHero) {
-      const hero = components.find((c) => c.componentType === "Hero");
-      if (!hero?.propsJson?.headline) issues.push("Hero headline is empty");
+    if (components.length === 0) {
+      issues.push("Page has no components");
+    } else {
+      // Check required text fields per component type
+      const REQUIRED_FIELDS: Record<string, string[]> = {
+        Hero: ["headline"],
+        Features: ["headline"],
+        CTA: ["headline", "ctaText"],
+        Pricing: ["headline"],
+        Testimonials: ["headline"],
+        Stats: [],
+        Footer: [],
+        Navbar: [],
+        BlogPosts: ["headline"],
+        Team: ["headline"],
+        ImageGrid: [],
+      };
+      // Image fields that should have non-empty URLs
+      const IMAGE_FIELDS = ["imageUrl", "backgroundImage", "image", "src", "photo", "coverImage", "img"];
+
+      for (const comp of components) {
+        const requiredFields = REQUIRED_FIELDS[comp.componentType] ?? [];
+        for (const field of requiredFields) {
+          const val = comp.propsJson?.[field];
+          if (!val || String(val).trim() === "") {
+            issues.push(`${comp.componentType}: "${field}" is empty`);
+          }
+        }
+        // Check image fields — warn if they contain placeholder/broken values
+        for (const imgField of IMAGE_FIELDS) {
+          const val = comp.propsJson?.[imgField];
+          if (val !== undefined && val !== null && String(val).trim() !== "" && String(val).startsWith("http") === false) {
+            issues.push(`${comp.componentType}: "${imgField}" appears to be an invalid URL`);
+          }
+        }
+      }
     }
     if (issues.length > 0) {
+      setPublishIssues(issues);
       setShowPublishModal(true);
     } else {
       void handlePublish();
@@ -951,23 +1151,18 @@ export function PageEditor() {
       {showPublishModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
           <div className="bg-zinc-900 border border-zinc-700 rounded-2xl shadow-2xl max-w-md w-full mx-4 p-6">
-            <h2 className="text-lg font-bold text-white mb-2">Confirm Publish</h2>
+            <h2 className="text-lg font-bold text-white mb-2">Review Before Publishing</h2>
             <p className="text-zinc-400 text-sm mb-4">
-              {components.length === 0
+              {publishIssues.length === 1 && publishIssues[0] === "Page has no components"
                 ? "This page has no components. Publishing an empty page will clear any existing content."
-                : "Some components may have empty required fields. Publish anyway?"}
+                : "The following issues were found. You can publish anyway or go back to fix them."}
             </p>
-            <div className="space-y-2 mb-5">
-              {components.length === 0 && (
-                <div className="flex items-start gap-2 text-xs text-amber-400 bg-amber-500/10 rounded-lg px-3 py-2">
-                  <AlertCircle className="w-3.5 h-3.5 mt-0.5 shrink-0" /> No components added yet
+            <div className="space-y-2 mb-5 max-h-48 overflow-y-auto">
+              {publishIssues.map((issue, i) => (
+                <div key={i} className="flex items-start gap-2 text-xs text-amber-400 bg-amber-500/10 rounded-lg px-3 py-2">
+                  <AlertCircle className="w-3.5 h-3.5 mt-0.5 shrink-0" /> {issue}
                 </div>
-              )}
-              {components.find((c) => c.componentType === "Hero" && !c.propsJson?.headline) && (
-                <div className="flex items-start gap-2 text-xs text-amber-400 bg-amber-500/10 rounded-lg px-3 py-2">
-                  <AlertCircle className="w-3.5 h-3.5 mt-0.5 shrink-0" /> Hero headline is empty
-                </div>
-              )}
+              ))}
               {scheduledAt && (
                 <div className="flex items-start gap-2 text-xs text-blue-400 bg-blue-500/10 rounded-lg px-3 py-2">
                   <Clock className="w-3.5 h-3.5 mt-0.5 shrink-0" /> Scheduled for {new Date(scheduledAt).toLocaleString()}
@@ -1007,14 +1202,14 @@ export function PageEditor() {
           </div>
 
           <div className="flex items-center gap-2">
-            <button
-              onClick={() => setPreviewMode((p) => !p)}
-              className={cn("flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-lg border transition-colors",
-                previewMode ? "border-violet-500 text-violet-400 bg-violet-500/10" : "border-zinc-700 text-zinc-400 hover:border-zinc-600")}
+            <a
+              href={`${BASE}/p/${pageData?.slug}`}
+              target="_blank"
+              rel="noreferrer"
+              className="flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-lg border border-zinc-700 text-zinc-400 hover:border-zinc-600 transition-colors"
             >
-              {previewMode ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-              {previewMode ? "Exit Preview" : "Preview"}
-            </button>
+              <Eye className="w-3.5 h-3.5" /> Open in Tab
+            </a>
             <button onClick={() => setShowVersions(!showVersions)}
               className="flex items-center gap-1.5 px-3 py-1.5 text-sm text-zinc-400 hover:text-zinc-200 border border-zinc-700 hover:border-zinc-600 rounded-lg transition-colors">
               <History className="w-3.5 h-3.5" /> History
@@ -1044,55 +1239,85 @@ export function PageEditor() {
           onDragEnd={handleDragEnd}
         >
         <div className="flex gap-4 flex-1 min-h-0">
-          {/* Left: Component Library */}
-          {!previewMode && (
-            <div className="w-52 shrink-0 bg-zinc-900 border border-zinc-800 rounded-xl flex flex-col overflow-hidden">
-              <div className="px-3 py-3 border-b border-zinc-800">
-                <div className="text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-2">Components</div>
-                <input
-                  type="text"
-                  value={librarySearch}
-                  onChange={(e) => setLibrarySearch(e.target.value)}
-                  placeholder="Search…"
-                  className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-2.5 py-1.5 text-xs text-zinc-200 placeholder-zinc-600 focus:outline-none focus:border-violet-500 transition-colors"
-                />
-              </div>
-              <div className="flex-1 overflow-y-auto p-2">
-                {(() => {
-                  const filtered = COMPONENT_LIBRARY.filter((item) =>
-                    librarySearch === "" ||
-                    item.label.toLowerCase().includes(librarySearch.toLowerCase()) ||
-                    item.description.toLowerCase().includes(librarySearch.toLowerCase())
-                  );
-                  const categories = Array.from(new Set(filtered.map((i) => i.category)));
-                  if (filtered.length === 0) {
-                    return <div className="text-xs text-zinc-600 text-center py-4">No matches</div>;
-                  }
-                  return categories.map((cat) => (
-                    <div key={cat} className="mb-3">
-                      <div className="text-[9px] font-bold text-zinc-600 uppercase tracking-widest px-1 mb-1">{cat}</div>
-                      <div className="space-y-0.5">
-                        {filtered.filter((i) => i.category === cat).map((item) => (
-                          <div key={item.type} className="relative group/lib">
-                            <LibraryDraggable item={item} />
-                            <button
-                              onClick={() => addComponent(item.type)}
-                              className="absolute right-2 top-1/2 -translate-y-1/2 w-5 h-5 rounded bg-violet-600/20 text-violet-400 hover:bg-violet-600/40 items-center justify-center hidden group-hover/lib:flex transition-all"
-                              title={`Add ${item.label}`}
-                            >
-                              <Plus className="w-3 h-3" />
-                            </button>
-                          </div>
-                        ))}
-                      </div>
+          {/* Left: Component Library + Page Layers */}
+          <div className="w-52 shrink-0 bg-zinc-900 border border-zinc-800 rounded-xl flex flex-col overflow-hidden">
+            {/* Library section */}
+            <div className="px-3 py-2.5 border-b border-zinc-800 shrink-0">
+              <div className="text-[9px] font-bold text-zinc-500 uppercase tracking-widest mb-1.5">Add Component</div>
+              <input
+                type="text"
+                value={librarySearch}
+                onChange={(e) => setLibrarySearch(e.target.value)}
+                placeholder="Search…"
+                className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-2.5 py-1.5 text-xs text-zinc-200 placeholder-zinc-600 focus:outline-none focus:border-violet-500 transition-colors"
+              />
+            </div>
+            <div className="overflow-y-auto p-2 border-b border-zinc-800" style={{ maxHeight: "40%" }}>
+              {(() => {
+                const filtered = COMPONENT_LIBRARY.filter((item) =>
+                  librarySearch === "" ||
+                  item.label.toLowerCase().includes(librarySearch.toLowerCase()) ||
+                  item.description.toLowerCase().includes(librarySearch.toLowerCase())
+                );
+                const categories = Array.from(new Set(filtered.map((i) => i.category)));
+                if (filtered.length === 0) {
+                  return <div className="text-xs text-zinc-600 text-center py-4">No matches</div>;
+                }
+                return categories.map((cat) => (
+                  <div key={cat} className="mb-2">
+                    <div className="text-[9px] font-bold text-zinc-600 uppercase tracking-widest px-1 mb-1">{cat}</div>
+                    <div className="space-y-0.5">
+                      {filtered.filter((i) => i.category === cat).map((item) => (
+                        <div key={item.type} className="relative group/lib">
+                          <LibraryDraggable item={item} />
+                          <button
+                            onClick={() => addComponent(item.type)}
+                            className="absolute right-2 top-1/2 -translate-y-1/2 w-5 h-5 rounded bg-violet-600/20 text-violet-400 hover:bg-violet-600/40 items-center justify-center hidden group-hover/lib:flex transition-all"
+                            title={`Add ${item.label}`}
+                          >
+                            <Plus className="w-3 h-3" />
+                          </button>
+                        </div>
+                      ))}
                     </div>
-                  ));
-                })()}
+                  </div>
+                ));
+              })()}
+            </div>
+            {/* Page Layers section — sortable list of added components */}
+            <div className="flex-1 flex flex-col overflow-hidden">
+              <div className="px-3 py-2 border-b border-zinc-800 shrink-0">
+                <div className="text-[9px] font-bold text-zinc-500 uppercase tracking-widest">Page Layers</div>
+              </div>
+              <div className="flex-1 overflow-y-auto p-1">
+                {components.length === 0 ? (
+                  <div className="text-xs text-zinc-600 text-center py-6">No sections yet — add a component above</div>
+                ) : (
+                  <SortableContext items={components.map((c) => c.id)} strategy={verticalListSortingStrategy}>
+                    <div className="space-y-0.5">
+                      {components.map((comp) => {
+                        const libItem = COMPONENT_LIBRARY.find((l) => l.type === comp.componentType);
+                        const isSelected = selectedId === comp.id;
+                        return (
+                          <SortableLayerItem
+                            key={comp.id}
+                            id={comp.id}
+                            label={libItem?.label ?? comp.componentType}
+                            icon={libItem?.icon ?? "📦"}
+                            isSelected={isSelected}
+                            onSelect={() => setSelectedId(comp.id)}
+                            onRemove={() => removeComponent(comp.id)}
+                          />
+                        );
+                      })}
+                    </div>
+                  </SortableContext>
+                )}
               </div>
             </div>
-          )}
+          </div>
 
-          {/* Center: Canvas */}
+          {/* Center: Live Page Canvas (iframe always visible) */}
           <div className="flex-1 bg-zinc-900 border border-zinc-800 rounded-xl flex flex-col overflow-hidden">
             <div className="px-4 py-3 border-b border-zinc-800 flex items-center justify-between">
               <div className="flex items-center gap-1">
@@ -1126,11 +1351,18 @@ export function PageEditor() {
                   {previewTheme === "dark" ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
                 </button>
               </div>
-              <div className="text-[10px] text-zinc-600">{components.length} section{components.length !== 1 ? "s" : ""} · Drag to reorder</div>
+              <div className="text-[10px] text-zinc-500">{components.length} section{components.length !== 1 ? "s" : ""} · live preview</div>
             </div>
 
-            {previewMode ? (
-              <div className="flex-1 flex flex-col overflow-hidden bg-zinc-950">
+            {/* Live iframe — always the primary edit canvas */}
+            <div className="flex-1 flex flex-col overflow-hidden bg-zinc-950">
+              {components.length === 0 ? (
+                <div className="flex flex-col items-center justify-center h-full text-center text-zinc-600 py-20">
+                  <div className="text-4xl mb-3">📄</div>
+                  <div className="text-sm font-medium text-zinc-500">Empty page</div>
+                  <div className="text-xs mt-1">Click + in the left panel to add your first component</div>
+                </div>
+              ) : (
                 <div className={cn(
                   "flex-1 flex justify-center overflow-hidden",
                 )}>
@@ -1142,51 +1374,18 @@ export function PageEditor() {
                       ref={iframeRef}
                       key={previewKey}
                       src={previewUrl}
-                      title="Page Preview"
-                      className="w-full h-full border-0 rounded-none"
+                      title="Live Page Preview"
+                      className="w-full h-full border-0"
                       sandbox="allow-scripts allow-same-origin allow-forms"
                     />
                   </div>
                 </div>
-              </div>
-            ) : (
-            <div className={cn("flex-1 overflow-y-auto", previewTheme === "dark" ? "bg-zinc-950" : "bg-zinc-100")}>
-              <div className={cn(
-                "mx-auto transition-all duration-300",
-                deviceMode === "desktop" ? "max-w-full" : deviceMode === "tablet" ? "max-w-2xl" : "max-w-sm"
-              )}>
-                <CanvasDropZone>
-                  {components.length === 0 ? (
-                    <div className="flex flex-col items-center justify-center h-full min-h-64 text-center text-zinc-600 py-20">
-                      <div className="text-4xl mb-3">📄</div>
-                      <div className="text-sm font-medium text-zinc-500">Empty page</div>
-                      <div className="text-xs mt-1">Drag a component from the library, or click + to add</div>
-                    </div>
-                  ) : (
-                    <SortableContext items={components.map((c) => c.id)} strategy={verticalListSortingStrategy}>
-                      <div className="space-y-0">
-                        {components.map((comp) => (
-                          <SortableCard
-                            key={comp.id}
-                            component={comp}
-                            isSelected={selectedId === comp.id}
-                            onSelect={() => setSelectedId(comp.id)}
-                            onRemove={() => removeComponent(comp.id)}
-                            darkMode={previewTheme === "dark"}
-                          />
-                        ))}
-                      </div>
-                    </SortableContext>
-                  )}
-                </CanvasDropZone>
-              </div>
+              )}
             </div>
-            )}
           </div>
 
           {/* Right: Properties + Version History */}
-          {!previewMode && (
-            <div className="w-64 shrink-0 flex flex-col gap-3">
+          <div className="w-64 shrink-0 flex flex-col gap-3">
               {/* Properties Panel */}
               {selectedComp ? (
                 <div className="bg-zinc-900 border border-zinc-800 rounded-xl flex flex-col overflow-hidden flex-1">
@@ -1263,8 +1462,7 @@ export function PageEditor() {
                   </div>
                 </div>
               )}
-            </div>
-          )}
+          </div>
         </div>
         <DragOverlay>
           {activeId?.startsWith("library-") && (() => {
