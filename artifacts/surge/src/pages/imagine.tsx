@@ -295,7 +295,7 @@ export function ImaginePage() {
                           <ImageOff className="w-12 h-12 text-muted-foreground" />
                           <p className="text-sm text-muted-foreground">Image failed to load</p>
                           <button
-                            onClick={() => { setImageError(false); setImageLoading(true); setGeneratedImage(generatedImage! + "&retry=1"); }}
+                            onClick={() => { setImageError(false); setImageLoading(true); setGeneratedImage(generatedImage!.replace(/[&?]_t=\d+/, "") + `&_t=${Date.now()}`); }}
                             className="px-4 py-2 text-sm bg-primary text-primary-foreground rounded-lg hover:opacity-90"
                           >
                             Retry
