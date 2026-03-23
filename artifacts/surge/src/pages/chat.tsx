@@ -96,13 +96,17 @@ export function ChatPage() {
     }
 
     if (activeId) {
-      await streamMessage(activeId, {
-        content: userText,
-        model,
-        isPrivate,
-        attachmentImageBase64,
-        attachmentText,
-      });
+      try {
+        await streamMessage(activeId, {
+          content: userText,
+          model,
+          isPrivate,
+          attachmentImageBase64,
+          attachmentText,
+        });
+      } catch {
+        // Error already logged in useChatStream hook
+      }
     }
   };
 
