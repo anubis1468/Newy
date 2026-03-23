@@ -9,76 +9,37 @@ import {
 } from "@workspace/db/schema";
 import { eq, and } from "drizzle-orm";
 import type { Request, Response } from "express";
+import { openai } from "@workspace/integrations-openai-ai-server";
 
 const router: IRouter = Router();
 
 const MODEL_MAP: Record<string, string> = {
-  auto: "openai",
-  fast: "mistral",
-  expert: "openai-large",
-  heavy: "deepseek-r1",
+  auto: "gpt-5-mini",
+  fast: "gpt-5-nano",
+  expert: "gpt-5.2",
+  heavy: "gpt-5.2",
 };
 
-async function streamPollinationsChat(
+async function streamOpenAIChat(
   messages: Array<{ role: string; content: string | Array<{ type: string; text?: string; image_url?: { url: string } }> }>,
   model: string,
   res: Response
 ): Promise<string> {
-  const pollinationsModel = MODEL_MAP[model] ?? "openai";
+  const openaiModel = MODEL_MAP[model] ?? "gpt-5-mini";
 
-  const response = await fetch("https://gen.pollinations.ai/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      model: pollinationsModel,
-      messages,
-      stream: true,
-    }),
+  const stream = await openai.chat.completions.create({
+    model: openaiModel,
+    max_completion_tokens: 8192,
+    messages: messages as Parameters<typeof openai.chat.completions.create>[0]["messages"],
+    stream: true,
   });
 
-  if (!response.ok) {
-    const body = await response.text().catch(() => "");
-    throw new Error(`Pollinations API error: ${response.status} - ${body.slice(0, 200)}`);
-  }
-
-  if (!response.body) {
-    throw new Error("No response body from Pollinations");
-  }
-
-  const reader = response.body.getReader();
-  const decoder = new TextDecoder();
   let fullContent = "";
-  let buffer = "";
-
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-
-    buffer += decoder.decode(value, { stream: true });
-    const lines = buffer.split("\n");
-    buffer = lines.pop() ?? "";
-
-    for (const line of lines) {
-      const trimmed = line.trim();
-      if (!trimmed || !trimmed.startsWith("data:")) continue;
-
-      const payload = trimmed.slice(5).trim();
-      if (payload === "[DONE]") continue;
-
-      try {
-        const parsed = JSON.parse(payload) as {
-          choices?: Array<{ delta?: { content?: string } }>;
-        };
-        const delta = parsed.choices?.[0]?.delta?.content;
-        if (delta) {
-          fullContent += delta;
-          res.write(`data: ${JSON.stringify({ content: delta })}\n\n`);
-        }
-      } catch {
-        // Skip malformed chunks
-      }
+  for await (const chunk of stream) {
+    const delta = chunk.choices[0]?.delta?.content;
+    if (delta) {
+      fullContent += delta;
+      res.write(`data: ${JSON.stringify({ content: delta })}\n\n`);
     }
   }
 
@@ -204,7 +165,7 @@ router.post("/conversations/:id/messages", async (req: Request, res: Response): 
   ];
 
   try {
-    const fullContent = await streamPollinationsChat(chatMessages, model, res);
+    const fullContent = await streamOpenAIChat(chatMessages, model, res);
 
     // In private mode, skip persisting the assistant response
     if (!privateMode) {
