@@ -1,6 +1,9 @@
 import app from "./app";
 import { logger } from "./lib/logger";
 import { runDueTasks } from "./routes/tasks";
+import { db } from "@workspace/db";
+import { pageVersionsTable } from "@workspace/db/schema";
+import { eq, lte, and } from "drizzle-orm";
 
 const rawPort = process.env["PORT"];
 
@@ -26,5 +29,24 @@ app.listen(port, (err) => {
 
   setInterval(() => {
     runDueTasks().catch((err) => logger.error({ err }, "Task scheduler error"));
+  }, 60 * 1000);
+
+  setInterval(async () => {
+    try {
+      const now = new Date();
+      const due = await db
+        .select()
+        .from(pageVersionsTable)
+        .where(and(eq(pageVersionsTable.status, "scheduled"), lte(pageVersionsTable.publishAt!, now)));
+      for (const v of due) {
+        await db
+          .update(pageVersionsTable)
+          .set({ status: "published", publishAt: null })
+          .where(eq(pageVersionsTable.id, v.id));
+        logger.info({ versionId: v.id, pageId: v.pageId }, "Auto-published scheduled version");
+      }
+    } catch (err) {
+      logger.error({ err }, "Scheduled publish worker error");
+    }
   }, 60 * 1000);
 });

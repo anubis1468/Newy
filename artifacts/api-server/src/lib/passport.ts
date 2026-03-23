@@ -19,7 +19,10 @@ passport.deserializeUser(async (id: number, done) => {
       .select()
       .from(usersTable)
       .where(eq(usersTable.id, id));
-    done(null, user || false);
+    if (!user || user.plan === "banned") {
+      return done(null, false);
+    }
+    done(null, user);
   } catch (err) {
     done(err);
   }
@@ -36,6 +39,9 @@ passport.use(
           .where(eq(usersTable.email, email));
         if (!user || !user.passwordHash) {
           return done(null, false, { message: "Invalid credentials" });
+        }
+        if (user.plan === "banned") {
+          return done(null, false, { message: "Account suspended. Please contact support." });
         }
         const valid = await bcrypt.compare(password, user.passwordHash);
         if (!valid) {

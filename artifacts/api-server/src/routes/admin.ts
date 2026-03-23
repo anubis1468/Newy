@@ -60,7 +60,7 @@ router.get("/admin/stats", isAdmin, async (_req, res): Promise<void> => {
   }
 });
 
-router.get("/admin/users", isAdmin, async (req, res): Promise<void> => {
+router.get("/admin/users", canEdit, async (req, res): Promise<void> => {
   try {
     const search = (req.query.search as string) ?? "";
     const page = Math.max(1, parseInt(req.query.page as string) || 1);
@@ -109,7 +109,7 @@ router.get("/admin/users", isAdmin, async (req, res): Promise<void> => {
   }
 });
 
-router.get("/admin/users/:id", isAdmin, async (req, res): Promise<void> => {
+router.get("/admin/users/:id", canEdit, async (req, res): Promise<void> => {
   const userId = parseInt(String(req.params.id));
   const [user] = await db.select().from(usersTable).where(eq(usersTable.id, userId));
   if (!user) { res.status(404).json({ error: "User not found" }); return; }
@@ -133,7 +133,8 @@ router.post("/admin/users/:id/role", isSuperAdmin, async (req, res): Promise<voi
   const userId = parseInt(String(req.params.id));
   const actor = req.user as User;
   const { role } = req.body;
-  if (!["super_admin", "editor", "viewer"].includes(role)) {
+  const validRoles = ["none", "super_admin", "editor", "viewer"];
+  if (!validRoles.includes(role)) {
     res.status(400).json({ error: "Invalid role" }); return;
   }
   await db.delete(adminRolesTable).where(eq(adminRolesTable.userId, userId));
@@ -332,7 +333,7 @@ router.delete("/admin/announcements/:id", isSuperAdmin, async (req, res): Promis
   res.json({ success: true });
 });
 
-router.get("/admin/moderation/flags", isAdmin, async (req, res): Promise<void> => {
+router.get("/admin/moderation/flags", canEdit, async (req, res): Promise<void> => {
   const page = Math.max(1, parseInt(req.query.page as string) || 1);
   const limit = 20;
   const offset = (page - 1) * limit;
@@ -373,6 +374,17 @@ router.post("/admin/moderation/flags/:id/action", isSuperAdmin, async (req, res)
     await db.update(moderationFlagsTable).set({ status: "actioned" }).where(eq(moderationFlagsTable.id, flagId));
   }
   res.json({ success: true });
+});
+
+router.get("/admin/analytics/models", isAdmin, async (_req, res): Promise<void> => {
+  const result = await db.execute(sql`
+    SELECT COALESCE(model, 'unknown') as model, COUNT(*) as count
+    FROM messages
+    WHERE role = 'assistant'
+    GROUP BY model
+    ORDER BY count DESC
+  `);
+  res.json(result.rows);
 });
 
 router.get("/admin/analytics/users", isAdmin, async (_req, res): Promise<void> => {

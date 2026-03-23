@@ -1,9 +1,11 @@
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider, useAuth } from "@/hooks/use-auth";
 import { AppContextProvider } from "@/hooks/use-app-context";
+import { useEffect, useState } from "react";
+import { X } from "lucide-react";
 
 // Pages
 import { AuthPage } from "@/pages/auth";
@@ -41,6 +43,92 @@ function ProtectedRoute({ component: Component }: ProtectedRouteProps) {
   if (!user) return <Navigate to="/login" replace />;
 
   return <Component />;
+}
+
+const BANNER_COLORS: Record<string, string> = {
+  info: "bg-blue-900/80 border-blue-700 text-blue-100",
+  warning: "bg-amber-900/80 border-amber-700 text-amber-100",
+  error: "bg-red-900/80 border-red-700 text-red-100",
+  success: "bg-green-900/80 border-green-700 text-green-100",
+};
+
+function AnnouncementBanner() {
+  const [dismissed, setDismissed] = useState<Set<number>>(new Set());
+  const { data: announcements } = useQuery<Array<{
+    id: number; title: string; body: string; type: string;
+  }>>({
+    queryKey: ["active-announcements"],
+    queryFn: async () => {
+      const res = await fetch("/api/announcements/active");
+      return res.ok ? res.json() : [];
+    },
+    refetchInterval: 5 * 60 * 1000,
+    staleTime: 60_000,
+  });
+
+  const visible = announcements?.filter((a) => !dismissed.has(a.id)) ?? [];
+  if (visible.length === 0) return null;
+
+  return (
+    <div className="fixed top-0 inset-x-0 z-50 flex flex-col gap-1 pointer-events-none">
+      {visible.map((ann) => (
+        <div
+          key={ann.id}
+          className={`pointer-events-auto flex items-start gap-3 px-4 py-2.5 border-b text-sm ${BANNER_COLORS[ann.type] ?? BANNER_COLORS.info}`}
+        >
+          <div className="flex-1 min-w-0">
+            {ann.title && <span className="font-semibold mr-1.5">{ann.title}:</span>}
+            <span>{ann.body}</span>
+          </div>
+          <button
+            onClick={() => setDismissed((prev) => new Set([...prev, ann.id]))}
+            className="shrink-0 opacity-70 hover:opacity-100 transition-opacity mt-0.5"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function SiteThemeApplier() {
+  const { data: settings } = useQuery<Record<string, string>>({
+    queryKey: ["site-settings"],
+    queryFn: async () => {
+      const res = await fetch("/api/site-settings");
+      return res.ok ? res.json() : {};
+    },
+    staleTime: 60_000,
+  });
+
+  useEffect(() => {
+    if (!settings) return;
+    const root = document.documentElement;
+    const map: Record<string, string> = {
+      "color.primary": "--color-primary",
+      "color.background": "--color-background",
+      "color.surface": "--color-surface",
+      "color.border": "--color-border",
+      "color.text.primary": "--color-text-primary",
+      "color.text.secondary": "--color-text-secondary",
+    };
+    for (const [key, cssVar] of Object.entries(map)) {
+      if (settings[key]) {
+        root.style.setProperty(cssVar, settings[key]);
+      }
+    }
+    if (settings["font.body"]) {
+      root.style.setProperty("--font-body", settings["font.body"]);
+      document.body.style.fontFamily = settings["font.body"] + ", ui-sans-serif, system-ui, sans-serif";
+    }
+    if (settings["button.radius"]) {
+      const radii: Record<string, string> = { none: "0px", small: "4px", medium: "8px", large: "12px", full: "9999px" };
+      root.style.setProperty("--radius", radii[settings["button.radius"]] ?? "8px");
+    }
+  }, [settings]);
+
+  return null;
 }
 
 function AppRoutes() {
@@ -83,6 +171,8 @@ function App() {
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         <BrowserRouter basename={base}>
+          <SiteThemeApplier />
+          <AnnouncementBanner />
           <AuthProvider>
             <AppContextProvider>
               <AppRoutes />

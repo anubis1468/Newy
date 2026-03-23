@@ -9,14 +9,14 @@ import {
   Sparkles, AlertCircle
 } from "lucide-react";
 
-const NAV = [
-  { icon: LayoutDashboard, label: "Dashboard", path: "/admin" },
-  { icon: Users, label: "Users", path: "/admin/users" },
-  { icon: FileText, label: "Pages", path: "/admin/pages" },
-  { icon: Palette, label: "Design", path: "/admin/design" },
-  { icon: Megaphone, label: "Announcements", path: "/admin/announcements" },
-  { icon: Shield, label: "Moderation", path: "/admin/moderation" },
-  { icon: BarChart3, label: "Analytics", path: "/admin/analytics" },
+const ALL_NAV = [
+  { icon: LayoutDashboard, label: "Dashboard", path: "/admin", roles: ["super_admin", "editor", "viewer"] },
+  { icon: Users, label: "Users", path: "/admin/users", roles: ["super_admin", "editor"] },
+  { icon: FileText, label: "Pages", path: "/admin/pages", roles: ["super_admin", "editor"] },
+  { icon: Palette, label: "Design", path: "/admin/design", roles: ["super_admin", "editor"] },
+  { icon: Megaphone, label: "Announcements", path: "/admin/announcements", roles: ["super_admin", "editor"] },
+  { icon: Shield, label: "Moderation", path: "/admin/moderation", roles: ["super_admin", "editor"] },
+  { icon: BarChart3, label: "Analytics", path: "/admin/analytics", roles: ["super_admin", "editor", "viewer"] },
 ];
 
 export function AdminLayout({ children }: { children: ReactNode }) {
@@ -38,8 +38,17 @@ export function AdminLayout({ children }: { children: ReactNode }) {
   }
 
   const role = roleData.role as string;
-  const isSuperAdmin = role === "super_admin";
-  const canEdit = role === "super_admin" || role === "editor";
+  const isViewer = role === "viewer";
+
+  const NAV = ALL_NAV.filter((n) => n.roles.includes(role));
+
+  const restrictedPaths = isViewer
+    ? ["/admin/users", "/admin/pages", "/admin/editor", "/admin/design", "/admin/announcements", "/admin/moderation"]
+    : [];
+  const isRestricted = restrictedPaths.some((p) => location.pathname.startsWith(p));
+  if (isViewer && isRestricted) {
+    return <Navigate to="/admin/analytics" replace />;
+  }
 
   return (
     <div className="min-h-screen bg-zinc-950 text-zinc-100 flex">

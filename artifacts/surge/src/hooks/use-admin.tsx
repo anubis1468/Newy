@@ -202,6 +202,32 @@ export function useAnalyticsTasks() {
   });
 }
 
+export function useAnalyticsModels() {
+  return useQuery({
+    queryKey: ["admin-analytics-models"],
+    queryFn: () => adminFetch("/analytics/models"),
+  });
+}
+
+export function useAnalyticsSubscriptions() {
+  return useQuery({
+    queryKey: ["admin-analytics-subscriptions"],
+    queryFn: () => adminFetch("/analytics/subscriptions"),
+  });
+}
+
+export function useUpdateUser() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ userId, ...data }: { userId: number } & Record<string, unknown>) =>
+      adminFetch(`/users/${userId}`, { method: "PATCH", body: JSON.stringify(data) }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["admin-users"] });
+      qc.invalidateQueries({ queryKey: ["admin-user"] });
+    },
+  });
+}
+
 export type ComponentDef = {
   id: string;
   componentType: string;
