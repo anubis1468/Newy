@@ -48,7 +48,7 @@ const DEFAULT_PROPS: Record<string, Record<string, unknown>> = {
   CTA: { headline: "Ready to get started?", ctaText: "Start for free", ctaUrl: "/login" },
   FAQ: { title: "Common questions", items: [{ q: "What is Surge?", a: "Surge is an AI-powered platform." }] },
   Newsletter: { title: "Stay updated", placeholder: "Enter your email" },
-  Stats: { items: [{ label: "Users", value: "10K+" }, { label: "Chats", value: "1M+" }] },
+  Stats: { headline: "Built at Scale", liveData: true, stats: [] },
   BlogPosts: { title: "Latest from the blog", posts: [] },
   Team: { title: "Meet the team", members: [] },
   ImageGrid: { title: "Gallery", images: [] },

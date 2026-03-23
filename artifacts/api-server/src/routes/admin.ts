@@ -28,8 +28,9 @@ router.get("/admin/me", isAdmin, async (req, res): Promise<void> => {
   res.json({ role: role?.role ?? null });
 });
 
-router.get("/admin/stats", isAdmin, async (_req, res): Promise<void> => {
+router.get("/admin/stats", isAdmin, async (req, res): Promise<void> => {
   try {
+    const adminRole = (req as typeof req & { adminRole?: string }).adminRole ?? "viewer";
     const [totalUsers] = await db.select({ count: count() }).from(usersTable);
     const [subscribers] = await db
       .select({ count: count() })
@@ -48,26 +49,29 @@ router.get("/admin/stats", isAdmin, async (_req, res): Promise<void> => {
     const [totalMessages] = await db.select({ count: count() }).from(messagesTable);
 
     const subscriberCount = Number(subscribers?.count ?? 0);
-    const pricePerMonth = 20;
-    const estimatedMrr = subscriberCount * pricePerMonth;
-    const estimatedArr = estimatedMrr * 12;
-
-    res.json({
+    const base = {
       totalUsers: totalUsers?.count ?? 0,
       subscribers: subscriberCount,
       conversationsToday: convsToday?.count ?? 0,
       tasksRun: tasksRun?.count ?? 0,
       totalMessages: totalMessages?.count ?? 0,
-      estimatedMrr,
-      estimatedArr,
       systemHealth: { api: "ok", db: "ok" },
-    });
+    };
+
+    if (adminRole === "super_admin") {
+      const pricePerMonth = 20;
+      const estimatedMrr = subscriberCount * pricePerMonth;
+      const estimatedArr = estimatedMrr * 12;
+      res.json({ ...base, estimatedMrr, estimatedArr });
+    } else {
+      res.json(base);
+    }
   } catch (err) {
     res.status(500).json({ error: "Failed to fetch stats" });
   }
 });
 
-router.get("/admin/users", canEdit, async (req, res): Promise<void> => {
+router.get("/admin/users", isSuperAdmin, async (req, res): Promise<void> => {
   try {
     const search = (req.query.search as string) ?? "";
     const page = Math.max(1, parseInt(req.query.page as string) || 1);
@@ -117,7 +121,7 @@ router.get("/admin/users", canEdit, async (req, res): Promise<void> => {
   }
 });
 
-router.get("/admin/users/:id", canEdit, async (req, res): Promise<void> => {
+router.get("/admin/users/:id", isSuperAdmin, async (req, res): Promise<void> => {
   const userId = parseInt(String(req.params.id));
   const [user] = await db.select().from(usersTable).where(eq(usersTable.id, userId));
   if (!user) { res.status(404).json({ error: "User not found" }); return; }
@@ -495,6 +499,37 @@ router.get("/admin/analytics/top-prompts", isAdmin, async (_req, res): Promise<v
     LIMIT 10
   `);
   res.json(result.rows);
+});
+
+router.get("/admin/analytics/dau", isAdmin, async (_req, res): Promise<void> => {
+  const days = 30;
+  const start = new Date();
+  start.setDate(start.getDate() - days);
+  const result = await db.execute(sql`
+    SELECT DATE(last_active_at) as date, COUNT(*) as dau
+    FROM users
+    WHERE last_active_at IS NOT NULL AND last_active_at >= ${start}
+    GROUP BY DATE(last_active_at)
+    ORDER BY date ASC
+  `);
+  res.json(result.rows);
+});
+
+router.get("/admin/platform-stats", isAdmin, async (_req, res): Promise<void> => {
+  try {
+    const [totalUsers] = await db.select({ count: count() }).from(usersTable);
+    const [totalMessages] = await db.select({ count: count() }).from(messagesTable);
+    const [totalConvs] = await db.select({ count: count() }).from(conversationsTable);
+    const [totalTasks] = await db.select({ count: count() }).from(tasksTable);
+    res.json({
+      users: Number(totalUsers?.count ?? 0),
+      messages: Number(totalMessages?.count ?? 0),
+      conversations: Number(totalConvs?.count ?? 0),
+      tasks: Number(totalTasks?.count ?? 0),
+    });
+  } catch {
+    res.status(500).json({ error: "Failed" });
+  }
 });
 
 export default router;

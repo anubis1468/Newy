@@ -7,6 +7,7 @@ import {
   useAnalyticsSubscriptions,
   useAnalyticsModelTime,
   useAnalyticsTopPrompts,
+  useAnalyticsDau,
   useAdminStats,
 } from "@/hooks/use-admin";
 import { AdminLayout } from "./layout";
@@ -64,6 +65,7 @@ export function AdminAnalytics() {
   const { data: subsData, isLoading: subsLoading } = useAnalyticsSubscriptions();
   const { data: modelTimeData, isLoading: modelTimeLoading } = useAnalyticsModelTime();
   const { data: topPromptsData, isLoading: topPromptsLoading } = useAnalyticsTopPrompts();
+  const { data: dauData, isLoading: dauLoading } = useAnalyticsDau();
   const { data: stats } = useAdminStats();
 
   const userChartData = usersData?.map((r: { date: string; signups: string }) => ({
@@ -104,6 +106,11 @@ export function AdminAnalytics() {
   })();
 
   const topPrompts: TopPromptRow[] = topPromptsData ?? [];
+
+  const dauChartData = (dauData ?? []).map((r: { date: string; dau: string }) => ({
+    date: formatDate(r.date),
+    dau: Number(r.dau),
+  }));
 
   const TOOLTIP_STYLE = {
     backgroundColor: "#18181b",
@@ -172,6 +179,31 @@ export function AdminAnalytics() {
             )}
           </ChartCard>
         </div>
+
+        {/* DAU Chart — last 30 days */}
+        <ChartCard title="Daily Active Users (DAU) — Last 30 Days">
+          {dauLoading ? <EmptyChart height={220} /> : dauChartData.length === 0 ? (
+            <div className="h-[220px] flex items-center justify-center text-zinc-500 text-sm">
+              No activity data yet — users must log in to appear here
+            </div>
+          ) : (
+            <ResponsiveContainer width="100%" height={220}>
+              <AreaChart data={dauChartData}>
+                <defs>
+                  <linearGradient id="dauGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#22c55e" stopOpacity={0.3} />
+                    <stop offset="95%" stopColor="#22c55e" stopOpacity={0} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" stroke="#27272a" />
+                <XAxis dataKey="date" tick={{ fill: "#71717a", fontSize: 10 }} />
+                <YAxis tick={{ fill: "#71717a", fontSize: 10 }} allowDecimals={false} />
+                <Tooltip contentStyle={TOOLTIP_STYLE} />
+                <Area type="monotone" dataKey="dau" name="DAU" stroke="#22c55e" fill="url(#dauGrad)" strokeWidth={2} dot={{ r: 3, fill: "#22c55e" }} />
+              </AreaChart>
+            </ResponsiveContainer>
+          )}
+        </ChartCard>
 
         {/* Row 2: Model usage STACKED BARS over time (key requirement) */}
         <ChartCard title="Conversation Volume by AI Model — Last 14 Days (stacked)">

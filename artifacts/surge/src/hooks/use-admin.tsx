@@ -230,6 +230,13 @@ export function useAnalyticsTopPrompts() {
   });
 }
 
+export function useAnalyticsDau() {
+  return useQuery({
+    queryKey: ["admin-analytics-dau"],
+    queryFn: () => adminFetch("/analytics/dau"),
+  });
+}
+
 export function useUpdateUser() {
   const qc = useQueryClient();
   return useMutation({

@@ -4,8 +4,11 @@ import {
   pagesTable,
   pageVersionsTable,
   pageComponentsTable,
+  usersTable,
+  messagesTable,
+  conversationsTable,
 } from "@workspace/db/schema";
-import { eq, and } from "drizzle-orm";
+import { eq, and, count } from "drizzle-orm";
 import { desc } from "drizzle-orm";
 
 const router: IRouter = Router();
@@ -46,6 +49,21 @@ router.get("/pages/:slug", async (req, res): Promise<void> => {
     },
     components,
   });
+});
+
+router.get("/public/platform-stats", async (_req, res): Promise<void> => {
+  try {
+    const [totalUsers] = await db.select({ count: count() }).from(usersTable);
+    const [totalMessages] = await db.select({ count: count() }).from(messagesTable);
+    const [totalConvs] = await db.select({ count: count() }).from(conversationsTable);
+    res.json({
+      users: Number(totalUsers?.count ?? 0),
+      messages: Number(totalMessages?.count ?? 0),
+      conversations: Number(totalConvs?.count ?? 0),
+    });
+  } catch {
+    res.status(500).json({ error: "Failed" });
+  }
 });
 
 export default router;

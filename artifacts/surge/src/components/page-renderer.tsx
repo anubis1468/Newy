@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState, useEffect } from "react";
 import { cn } from "@/lib/utils";
 
 export type PageComponent = {
@@ -332,14 +332,37 @@ function NewsletterSection({ props }: { props: Record<string, unknown> }) {
 }
 
 function StatsSection({ props }: { props: Record<string, unknown> }) {
-  const stats = Array.isArray(props.stats)
-    ? (props.stats as Array<{ label: string; value: string; description?: string }>)
-    : [
-        { label: "Active Users", value: "50K+", description: "and growing every day" },
-        { label: "Messages Sent", value: "10M+", description: "across all models" },
+  const liveData = !!props.liveData;
+  const [liveStats, setLiveStats] = useState<{ users: number; messages: number; conversations: number } | null>(null);
+
+  useEffect(() => {
+    if (!liveData) return;
+    const BASE = (import.meta as unknown as { env: { BASE_URL: string } }).env.BASE_URL.replace(/\/$/, "");
+    fetch(`${BASE}/api/public/platform-stats`)
+      .then((r) => r.json())
+      .then((d) => setLiveStats(d))
+      .catch(() => null);
+  }, [liveData]);
+
+  const computedStats = (() => {
+    if (liveData && liveStats) {
+      return [
+        { label: "Registered Users", value: Number(liveStats.users).toLocaleString(), description: "and growing" },
+        { label: "Messages Sent", value: Number(liveStats.messages).toLocaleString(), description: "across all models" },
+        { label: "Conversations", value: Number(liveStats.conversations).toLocaleString(), description: "started to date" },
         { label: "Uptime", value: "99.9%", description: "guaranteed SLA" },
-        { label: "Models Available", value: "12+", description: "and counting" },
       ];
+    }
+    if (Array.isArray(props.stats) && (props.stats as unknown[]).length > 0) {
+      return props.stats as Array<{ label: string; value: string; description?: string }>;
+    }
+    return [
+      { label: "Active Users", value: "50K+", description: "and growing every day" },
+      { label: "Messages Sent", value: "10M+", description: "across all models" },
+      { label: "Uptime", value: "99.9%", description: "guaranteed SLA" },
+      { label: "Models Available", value: "12+", description: "and counting" },
+    ];
+  })();
 
   return (
     <section className="py-24 bg-zinc-950">
@@ -349,7 +372,7 @@ function StatsSection({ props }: { props: Record<string, unknown> }) {
         </h2>
         <p className="text-zinc-400 text-center mb-16">{str(props.subtext, "")}</p>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-8">
-          {stats.map((s, i) => (
+          {computedStats.map((s, i) => (
             <div key={i} className="text-center">
               <div className="text-4xl md:text-5xl font-bold text-violet-400 mb-2">{s.value}</div>
               <div className="text-sm font-semibold text-white mb-1">{s.label}</div>

@@ -11,7 +11,7 @@ import {
 
 const ALL_NAV = [
   { icon: LayoutDashboard, label: "Dashboard", path: "/admin", roles: ["super_admin", "editor", "viewer"] },
-  { icon: Users, label: "Users", path: "/admin/users", roles: ["super_admin", "editor"] },
+  { icon: Users, label: "Users", path: "/admin/users", roles: ["super_admin"] },
   { icon: FileText, label: "Pages", path: "/admin/pages", roles: ["super_admin", "editor"] },
   { icon: Palette, label: "Design", path: "/admin/design", roles: ["super_admin", "editor"] },
   { icon: Megaphone, label: "Announcements", path: "/admin/announcements", roles: ["super_admin", "editor"] },
