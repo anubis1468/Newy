@@ -186,7 +186,7 @@ export async function runDueTasks(): Promise<void> {
       try {
         const pollinationsModel = MODEL_MAP[task.model] ?? "openai";
         const response = await fetch(
-          "https://text.pollinations.ai/openai",
+          "https://gen.pollinations.ai/v1/chat/completions",
           {
             method: "POST",
             headers: { "Content-Type": "application/json" },

@@ -8,7 +8,7 @@ import {
   Plus, PanelLeftClose, PanelLeftOpen, ShieldAlert
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useListConversations, useGetTaskNotifications, getGetTaskNotificationsQueryKey, Conversation } from "@workspace/api-client-react";
+import { useListConversations, useGetTaskNotifications, getGetTaskNotificationsQueryKey, Conversation, useCreateCheckout } from "@workspace/api-client-react";
 import { SettingsModal } from "./settings-modal";
 import { motion, AnimatePresence } from "framer-motion";
 
@@ -25,6 +25,18 @@ function AppLayoutInner({ children }: { children: ReactNode }) {
 
   const { data: conversations } = useListConversations();
   const { data: notifications } = useGetTaskNotifications({ query: { queryKey: getGetTaskNotificationsQueryKey(), refetchInterval: 60000 } });
+  const checkoutMutation = useCreateCheckout();
+
+  const handleUpgrade = async () => {
+    try {
+      const res = await checkoutMutation.mutateAsync();
+      window.location.href = res.url;
+    } catch {
+      /* Stripe not configured — open settings for manual upgrade */
+      setIsSettingsOpen(true);
+      setMenuOpen(false);
+    }
+  };
 
   const isFreePlan = user?.plan === "free";
 
@@ -143,8 +155,13 @@ function AppLayoutInner({ children }: { children: ReactNode }) {
               </button>
               {isFreePlan && (
                 <div className="px-2 my-1">
-                  <button className="w-full flex items-center px-3 py-2 text-sm bg-primary/10 text-primary hover:bg-primary/20 rounded-lg transition-colors font-medium">
-                    <Sparkles className="w-4 h-4 mr-2" /> Upgrade to SuperSurge
+                  <button
+                    onClick={handleUpgrade}
+                    disabled={checkoutMutation.isPending}
+                    className="w-full flex items-center px-3 py-2 text-sm bg-primary/10 text-primary hover:bg-primary/20 rounded-lg transition-colors font-medium disabled:opacity-60"
+                  >
+                    <Sparkles className="w-4 h-4 mr-2" />
+                    {checkoutMutation.isPending ? "Loading..." : "Upgrade to SuperSurge"}
                   </button>
                 </div>
               )}

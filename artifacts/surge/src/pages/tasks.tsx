@@ -1,6 +1,7 @@
 import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { AppLayout } from "@/components/layout";
-import { useListTasks, useCreateTask, useDeleteTask, useUpdateTask, Task } from "@workspace/api-client-react";
+import { useListTasks, useCreateTask, useDeleteTask, useUpdateTask, getListTasksQueryKey, Task } from "@workspace/api-client-react";
 import { Plus, Clock, Trash2, PlayCircle, PauseCircle, Edit2, ChevronDown, Bell, BellOff } from "lucide-react";
 import { formatTimeRelative, cn } from "@/lib/utils";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
@@ -26,9 +27,18 @@ const DEFAULT_FORM: TaskFormState = {
 };
 
 export function TasksPage() {
+  const queryClient = useQueryClient();
   const { data: tasks, isLoading } = useListTasks();
-  const deleteMutation = useDeleteTask();
-  const updateMutation = useUpdateTask();
+  const deleteMutation = useDeleteTask({
+    mutation: {
+      onSuccess: () => queryClient.invalidateQueries({ queryKey: getListTasksQueryKey() }),
+    }
+  });
+  const updateMutation = useUpdateTask({
+    mutation: {
+      onSuccess: () => queryClient.invalidateQueries({ queryKey: getListTasksQueryKey() }),
+    }
+  });
   const [isNewModalOpen, setIsNewModalOpen] = useState(false);
   const [editingTask, setEditingTask] = useState<Task | null>(null);
 
@@ -180,8 +190,10 @@ function TaskModal({
   mode: "create" | "edit";
   task?: Task;
 }) {
-  const createMutation = useCreateTask();
-  const updateMutation = useUpdateTask();
+  const queryClient = useQueryClient();
+  const invalidate = () => queryClient.invalidateQueries({ queryKey: getListTasksQueryKey() });
+  const createMutation = useCreateTask({ mutation: { onSuccess: invalidate } });
+  const updateMutation = useUpdateTask({ mutation: { onSuccess: invalidate } });
 
   const [form, setForm] = useState<TaskFormState>(() => ({
     name: task?.name ?? "",

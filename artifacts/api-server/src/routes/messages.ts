@@ -25,7 +25,7 @@ async function streamPollinationsChat(
 ): Promise<string> {
   const pollinationsModel = MODEL_MAP[model] ?? "openai";
 
-  const response = await fetch("https://text.pollinations.ai/openai", {
+  const response = await fetch("https://gen.pollinations.ai/v1/chat/completions", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
